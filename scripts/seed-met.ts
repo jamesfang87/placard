@@ -20,10 +20,10 @@ const MET_FIFTH_AVENUE_LAT = 40.779437;
 const MET_FIFTH_AVENUE_LNG = -73.963244;
 
 const MIN_SEED_WORKS = 30;
-const MAX_SEED_WORKS = 50;
-const REQUEST_DELAY_MS = 100;
+const MAX_SEED_WORKS = 90;
+const REQUEST_DELAY_MS = 250;
 const MAX_RETRIES = 3;
-const RETRY_BASE_DELAY_MS = 700;
+const RETRY_BASE_DELAY_MS = 1200;
 const MIN_YEAR_CREATED = -5000;
 const MAX_YEAR_CREATED = 2100;
 const CANDIDATE_MULTIPLIER = 6;
@@ -104,81 +104,81 @@ const DEPARTMENT_PLANS: DepartmentPlan[] = [
   {
     departmentId: 6,
     departmentLabel: "Asian Art",
-    quota: 8,
+    quota: 12,
     collectionSlug: "asian-art",
   },
   {
     departmentId: 5,
     departmentLabel: "Arts of Africa",
-    quota: 4,
+    quota: 6,
     collectionSlug: "africa-oceania-americas",
     query: "Africa",
   },
   {
     departmentId: 5,
     departmentLabel: "Arts of Oceania",
-    quota: 3,
+    quota: 5,
     collectionSlug: "africa-oceania-americas",
     query: "Oceania",
   },
   {
     departmentId: 5,
     departmentLabel: "Arts of the Americas",
-    quota: 4,
+    quota: 6,
     collectionSlug: "africa-oceania-americas",
   },
   {
     departmentId: 14,
     departmentLabel: "Islamic Art",
-    quota: 5,
+    quota: 8,
     collectionSlug: "islamic-world",
   },
   {
     departmentId: 10,
     departmentLabel: "Egyptian Art",
-    quota: 3,
+    quota: 5,
     collectionSlug: "ancient-mediterranean",
   },
   {
     departmentId: 13,
     departmentLabel: "Greek and Roman Art",
-    quota: 3,
+    quota: 5,
     collectionSlug: "ancient-mediterranean",
   },
   {
     departmentId: 3,
     departmentLabel: "Ancient Near Eastern Art",
-    quota: 2,
+    quota: 4,
     collectionSlug: "ancient-mediterranean",
   },
   {
     departmentId: 11,
     departmentLabel: "European Paintings",
-    quota: 6,
+    quota: 9,
     collectionSlug: "european-american",
   },
   {
     departmentId: 1,
     departmentLabel: "The American Wing",
-    quota: 4,
+    quota: 6,
     collectionSlug: "european-american",
   },
   {
     departmentId: 19,
     departmentLabel: "Photographs",
-    quota: 2,
+    quota: 4,
     collectionSlug: "european-american",
   },
   {
     departmentId: 17,
     departmentLabel: "Medieval Art",
-    quota: 2,
+    quota: 4,
     collectionSlug: "european-american",
   },
   {
     departmentId: 9,
     departmentLabel: "Drawings and Prints",
-    quota: 3,
+    quota: 5,
     collectionSlug: "european-american",
   },
 ];
@@ -255,7 +255,7 @@ async function fetchMetJson(url: string): Promise<unknown> {
       throw new Error(`Met API returned ${response.status} for ${url}`);
     }
 
-    await sleep(RETRY_BASE_DELAY_MS * attempt * 2);
+    await sleep(RETRY_BASE_DELAY_MS * attempt * 3);
   }
 
   throw new Error(`Met API request failed for ${url}`);
@@ -443,7 +443,19 @@ async function collectDepartment(
       break;
     }
 
-    const object = await fetchMetObject(objectId);
+    let object: MetObject | null;
+
+    try {
+      object = await fetchMetObject(objectId);
+    } catch (error) {
+      console.warn(
+        `Skipping Met object ${objectId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      await sleep(RETRY_BASE_DELAY_MS);
+      continue;
+    }
 
     if (!object) {
       continue;

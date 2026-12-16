@@ -94,6 +94,7 @@ interface GameContextValue {
   activeCard: CardWithArtwork | null;
   isPackOpen: boolean;
   packCards: CardWithArtwork[];
+  packNewCardIds: string[];
   packSource: PackSource;
   nextPackAt: number | null;
   toast: ToastMessage | null;
@@ -148,6 +149,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [isPackOpen, setIsPackOpen] = useState(false);
   const [packCards, setPackCards] = useState<CardWithArtwork[]>([]);
+  const [packNewCardIds, setPackNewCardIds] = useState<string[]>([]);
   const [packSource, setPackSource] = useState<PackSource>({
     kind: "daily",
     name: "The Daily Archive",
@@ -531,13 +533,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     packBusyRef.current = true;
+    const existingArtworkIds = new Set(
+      cards.map((card) => card.artworkId),
+    );
 
     void (async () => {
       try {
         const result: OpenPackResponse = isLocal
           ? openLocalPack()
           : await postJson<OpenPackResponse>("/api/packs/open", {});
+        const newCardIds = result.cards
+          .filter((card) => !existingArtworkIds.has(card.artworkId))
+          .map((card) => card.id);
         setPackCards(result.cards);
+        setPackNewCardIds(newCardIds);
         setPackSource({ kind: "daily", name: "The Daily Archive" });
         setIsPackOpen(true);
         setNextPackAt(new Date(result.next_available_at).getTime());
@@ -554,7 +563,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         packBusyRef.current = false;
       }
     })();
-  }, [isLocal, showToast]);
+  }, [cards, isLocal, showToast]);
 
   const buyShopPack = useCallback(
     async (packId: string): Promise<void> => {
@@ -563,12 +572,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
 
       packBusyRef.current = true;
+      const existingArtworkIds = new Set(
+        cards.map((card) => card.artworkId),
+      );
 
       try {
         const result: BuyShopPackResponse = isLocal
           ? buyLocalShopPack(packId)
           : await postJson<BuyShopPackResponse>("/api/packs/buy", { packId });
+        const newCardIds = result.cards
+          .filter((card) => !existingArtworkIds.has(card.artworkId))
+          .map((card) => card.id);
         setPackCards(result.cards);
+        setPackNewCardIds(newCardIds);
         setPackSource({ kind: "shop", name: result.pack.name });
         setIsPackOpen(true);
         setTickets(result.museum_tickets);
@@ -585,7 +601,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         packBusyRef.current = false;
       }
     },
-    [isLocal, showToast],
+    [cards, isLocal, showToast],
   );
 
   const closePack = useCallback((): void => {
@@ -901,6 +917,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         activeCard,
         isPackOpen,
         packCards,
+        packNewCardIds,
         packSource,
         nextPackAt,
         toast,

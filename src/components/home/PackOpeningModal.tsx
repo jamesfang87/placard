@@ -256,15 +256,18 @@ function OpeningPack({ source, shopPack, shopArtworks }: OpeningPackProps) {
 
 function RevealedPack({
   cards,
+  newCardIds,
   source,
   onClose,
   onOpenCard,
 }: {
   cards: CardWithArtwork[];
+  newCardIds: string[];
   source: PackSource;
   onClose: () => void;
   onOpenCard: (cardId: string) => void;
 }) {
+  const newCardIdSet = new Set(newCardIds);
   const eyebrow =
     source.kind === "shop"
       ? `${source.name} · focused pack`
@@ -333,7 +336,17 @@ function RevealedPack({
             style={{ transformPerspective: 900 }}
             className="mx-auto w-full max-w-[224px]"
           >
-            <TradingCard card={card} onActivate={() => onOpenCard(card.id)} />
+            <div className="relative">
+              <TradingCard card={card} onActivate={() => onOpenCard(card.id)} />
+              {newCardIdSet.has(card.id) ? (
+                <span
+                  aria-label="New card"
+                  className="pointer-events-none absolute bottom-2 right-2 z-30 inline-flex items-center justify-center rounded-[2px] bg-[#0b0b0c] px-2.5 py-1.5 text-[11px] font-semibold lowercase leading-none tracking-[0.02em] text-white shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                >
+                  new
+                </span>
+              ) : null}
+            </div>
             <motion.p
               className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em]"
               style={{ color: OVERLAY_MUTED }}
@@ -367,10 +380,12 @@ function RevealedPack({
 
 function PackModalSession({
   cards,
+  newCardIds,
   source,
   onClose,
 }: {
   cards: CardWithArtwork[];
+  newCardIds: string[];
   source: PackSource;
   onClose: () => void;
 }) {
@@ -477,6 +492,7 @@ function PackModalSession({
           {stage === "revealed" ? (
             <RevealedPack
               cards={cards}
+              newCardIds={newCardIds}
               source={source}
               onClose={handleDismiss}
               onOpenCard={openCard}
@@ -489,7 +505,8 @@ function PackModalSession({
 }
 
 export function PackOpeningModal() {
-  const { isPackOpen, closePack, packCards, packSource } = useGame();
+  const { isPackOpen, closePack, packCards, packNewCardIds, packSource } =
+    useGame();
 
   if (typeof document === "undefined") {
     return null;
@@ -505,6 +522,7 @@ export function PackOpeningModal() {
         <PackModalSession
           key={sessionKey}
           cards={packCards}
+          newCardIds={packNewCardIds}
           source={packSource}
           onClose={closePack}
         />

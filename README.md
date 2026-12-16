@@ -21,7 +21,7 @@
 - `TradingCard` in four server-rolled finishes, plus an inspectable 3D card record with drag/tap/keyboard rotation, dynamic glare, foil shimmer, and readable card backs
 - Live Home, Binder/Collections, Capture, Social, Profile, and separate `/shop` Pack Shop screens; per-collector first-open camera courtesy warning
 - **Accounts:** anonymous guest pass → link a password for your username (Supabase Auth) → sign in with username + password on any device, no email required; optional sign-in from onboarding
-- **Database:** 8 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, atomic focused-pack purchase RPC, anonymous onboarding, Storage bucket policy, and a 49-work global Met CC0 seed
+- **Database:** 8 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, atomic focused-pack purchase RPC, anonymous onboarding, Storage bucket policy, and a 79-work global Met CC0 seed
 - **Capture + economy:** Canvas crop/resize/compression with EXIF stripping, in-memory haversine verification, Gemini 2.5 Flash structured identification, capture rate limiting, edition numbering, free daily packs, 5 category-themed focused packs for 8 Museum Tickets each (collection-only pools, 3× wishlist weighting), duplicate recycling
 - **Social + sharing:** friend requests, QR generation/scanning, Trade Builder, atomic accept/decline, reports, blocks, and single-face PNG export
 
@@ -71,7 +71,7 @@ Never prefix secrets with `NEXT_PUBLIC_`. Server-only values are read in `src/se
 
    Migrations create: `profiles` (with onboarding), `artworks`, `user_cards`, `collections`, `collection_artworks`, `wishlists`, `friendships`, `trades`, `trade_items`, `reports`, `capture_attempts`; profile bootstrap and guards; RLS and minimal grants; `set_username`, `match_artworks`, `execute_trade`, `mint_user_card`, `claim_daily_pack`, `consume_capture_attempt`, `recycle_user_card`, `create_trade`, `block_user`, `send_friend_request`, `purchase_focus_pack`; and the `capture-photos` Storage bucket/policies.
 
-3. Seed public-domain art (validated by dry run at 49 CC0 works):
+3. Seed public-domain art (validated by dry run at 79 CC0 works):
 
    ```bash
    npm run seed:dry   # fetch + validate without touching Supabase
@@ -152,7 +152,7 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
 
 - The repo contains **no artwork image files**. Remote public-domain images load through Next.js image optimization.
 - The live catalog and user state come from Supabase. `mock-data.ts` now only provides the static cosmetics definitions used for collection rewards; artwork records are no longer shown from mock data.
-- The database is seeded globally from The Met Open Access: Asian Art (8), Arts of Africa (4), Arts of Oceania (3), Arts of the Americas (4), Islamic Art (5), Egyptian Art (3), Greek and Roman Art (3), Ancient Near Eastern Art (2), European Paintings (6), The American Wing (4), Photographs (2), Medieval Art (2), and Drawings and Prints (3).
+- The database is seeded globally from The Met Open Access: Asian Art (12), Arts of Africa (6), Arts of Oceania (5), Arts of the Americas (6), Islamic Art (8), Egyptian Art (5), Greek and Roman Art (5), Ancient Near Eastern Art (4), European Paintings (9), The American Wing (6), Photographs (4), Medieval Art (4), and Drawings and Prints (5).
 - `artworks` includes `culture`, `period`, `region`, and `object_type`; `artist` and `movement` are optional. The card back's metadata line falls back through movement → period → culture for non-Western works.
 - The seed builds two factual sentences from museum metadata, rejects non-CC0 records, and removes placeholder "Unknown artist" credits in favor of culture where available.
 
