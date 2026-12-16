@@ -341,9 +341,21 @@ function RevealedPack({
               {newCardIdSet.has(card.id) ? (
                 <span
                   aria-label="New card"
-                  className="pointer-events-none absolute bottom-2 right-2 z-30 inline-flex items-center justify-center rounded-[2px] bg-[#0b0b0c] px-2.5 py-1.5 text-[11px] font-semibold lowercase leading-none tracking-[0.02em] text-white shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                  className="new-badge pointer-events-none absolute bottom-2 right-2 z-30 inline-flex items-center justify-center rounded-[3px] px-2.5 py-1.5"
                 >
-                  new
+                  <Sparkles
+                    aria-hidden="true"
+                    className="new-badge__spark new-badge__spark--one"
+                    size={11}
+                    strokeWidth={1.8}
+                  />
+                  <span className="new-badge__text">new</span>
+                  <Sparkles
+                    aria-hidden="true"
+                    className="new-badge__spark new-badge__spark--two"
+                    size={8}
+                    strokeWidth={2}
+                  />
                 </span>
               ) : null}
             </div>
