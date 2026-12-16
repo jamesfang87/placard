@@ -119,7 +119,7 @@ export function TradingCard({
         className="trading-card__face trading-card__face--front"
         aria-hidden={displayedBack}
         style={
-          isInspect
+          isInspect && !displayedBack
             ? getCardFaceInspectionStyle(0, inspection.rotateX, inspection.rotateY)
             : undefined
         }
@@ -182,7 +182,7 @@ export function TradingCard({
         className="trading-card__face trading-card__face--back"
         aria-hidden={!displayedBack}
         style={
-          isInspect
+          isInspect && displayedBack
             ? getCardFaceInspectionStyle(180, inspection.rotateX, inspection.rotateY)
             : undefined
         }

@@ -874,11 +874,11 @@ a,
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(0, 0, 0, 0.66) 0%,
-    rgba(0, 0, 0, 0.26) 42%,
-    rgba(0, 0, 0, 0) 74%
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.26) 36%,
+    rgba(0, 0, 0, 0.08) 58%,
+    rgba(0, 0, 0, 0) 78%
   );
-  filter: blur(12px);
   pointer-events: none;
   transition:
     transform 0.58s cubic-bezier(0.2, 0.72, 0.2, 1),
@@ -910,11 +910,27 @@ a,
 }
 
 .trading-card.is-inspecting .trading-card__face {
+  --face-glare-x: 50%;
+  --face-glare-y: 35%;
+  --face-shine-shift: 0%;
+  --face-foil-angle: 116deg;
+  --face-foil-x: 50%;
+  --face-foil-y: 50%;
+  --face-sparkle-x: 0px;
+  --face-sparkle-y: 0px;
+  --face-specular: 0.4;
+  --face-shade-x: 50%;
+  --face-shade-y: 50%;
   box-shadow:
     var(--card-shadow),
     inset 0 0 0 1px var(--card-edge),
     0 0 0 0.5px rgba(255, 255, 255, 0.08);
-  transition: box-shadow 0.2s linear;
+}
+
+.trading-card.is-inspecting.is-dragging .finish-overlay__foil,
+.trading-card.is-inspecting.is-dragging .finish-overlay__sparkle,
+.trading-card.is-inspecting.is-dragging .finish-overlay__shade {
+  display: none;
 }
 
 .trading-card.is-inspecting:hover .tc-art__image {
@@ -1001,7 +1017,6 @@ a,
   background-size: 220% 100%;
   mix-blend-mode: screen;
   opacity: calc(0.14 + var(--face-specular) * 0.28);
-  filter: blur(1px);
   transform: none;
   animation: none;
 }
@@ -1034,7 +1049,6 @@ a,
   background-size: 150% 100%;
   mix-blend-mode: screen;
   opacity: calc(0.12 + var(--face-specular) * 0.26);
-  filter: blur(0.4px);
 }
 
 .trading-card.is-inspecting .finish-overlay--holo {
@@ -1074,16 +1088,15 @@ a,
   background-size: 190% 190%;
   mix-blend-mode: overlay;
   opacity: calc(0.12 + var(--face-specular) * 0.24);
-  filter: saturate(1.25);
   -webkit-mask-image: linear-gradient(
-    var(--face-foil-angle),
+    116deg,
     transparent 34%,
     rgba(0, 0, 0, 0.95) 43%,
     rgba(0, 0, 0, 0.78) 52%,
     transparent 64%
   );
   mask-image: linear-gradient(
-    var(--face-foil-angle),
+    116deg,
     transparent 34%,
     rgba(0, 0, 0, 0.95) 43%,
     rgba(0, 0, 0, 0.78) 52%,
@@ -1093,36 +1106,22 @@ a,
 
 .trading-card.is-inspecting .finish-overlay__sparkle {
   position: absolute;
-  inset: -8%;
+  inset: 0;
   display: block;
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.95) 0 1.1px, transparent 1.8px),
-    radial-gradient(circle at 50% 50%, rgba(255, 242, 170, 0.92) 0 1px, transparent 1.7px),
-    radial-gradient(circle at 50% 50%, rgba(170, 235, 255, 0.92) 0 1.2px, transparent 1.9px);
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 50% 50%, rgba(255, 242, 170, 0.86) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 50% 50%, rgba(170, 235, 255, 0.86) 0 1.1px, transparent 1.8px);
   background-position:
-    calc(50% + var(--face-sparkle-x)) calc(50% + var(--face-sparkle-y)),
-    calc(40% + var(--face-sparkle-y)) calc(60% - var(--face-sparkle-x)),
-    calc(65% - var(--face-sparkle-x)) calc(35% + var(--face-sparkle-y));
+    0 0,
+    23px 17px,
+    41px 31px;
   background-size:
     47px 43px,
     71px 59px,
     89px 73px;
   mix-blend-mode: screen;
-  opacity: calc(0.12 + var(--face-specular) * 0.5);
-  -webkit-mask-image: linear-gradient(
-    var(--face-foil-angle),
-    transparent 6%,
-    rgba(0, 0, 0, 0.9) 32%,
-    rgba(0, 0, 0, 0.55) 58%,
-    transparent 88%
-  );
-  mask-image: linear-gradient(
-    var(--face-foil-angle),
-    transparent 6%,
-    rgba(0, 0, 0, 0.9) 32%,
-    rgba(0, 0, 0, 0.55) 58%,
-    transparent 88%
-  );
+  opacity: calc(0.1 + var(--face-specular) * 0.4);
 }
 
 .trading-card.is-inspecting[data-finish="gilded"] .finish-overlay__sparkle {
@@ -1154,7 +1153,6 @@ a,
 
 .trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__shine {
   opacity: calc(0.05 + var(--face-specular) * 0.11);
-  filter: blur(2px);
 }
 
 .trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__glare {
@@ -1181,7 +1179,6 @@ a,
 
 .trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__shine {
   opacity: calc(0.1 + var(--face-specular) * 0.2);
-  filter: blur(2px);
 }
 
 .trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__glare {
