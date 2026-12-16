@@ -1,26 +1,841 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-raised: #fbfbf9;
+  --surface-sunken: #efeee9;
+  --ink: #171716;
+  --muted: #74726d;
+  --faint: #a3a19b;
+  --accent: #b08a47;
+  --accent-strong: #7d6029;
+  --accent-soft: rgba(176, 138, 71, 0.11);
+  --trade: #b5513b;
+  --trade-soft: rgba(181, 81, 59, 0.08);
+  --line: rgba(23, 23, 22, 0.11);
+  --line-strong: rgba(23, 23, 22, 0.2);
+  --wall: #e9e7e1;
+  --selection: rgba(176, 138, 71, 0.22);
+}
+
+.dark {
+  --bg: #0e0f10;
+  --surface: #161719;
+  --surface-raised: #1c1d20;
+  --surface-sunken: #111214;
+  --ink: #f1f2f3;
+  --muted: #92959b;
+  --faint: #63666c;
+  --accent: #9db2c5;
+  --accent-strong: #b6c7d7;
+  --accent-soft: rgba(157, 178, 197, 0.12);
+  --trade: #e0806a;
+  --trade-soft: rgba(224, 128, 106, 0.1);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --wall: #17181a;
+  --selection: rgba(157, 178, 197, 0.25);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-trade: var(--trade);
+  --color-trade-soft: var(--trade-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-wall: var(--wall);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  background-color: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.eyebrow {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pack-crimp {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.24) 0,
+    rgba(255, 255, 255, 0.24) 2px,
+    rgba(255, 255, 255, 0.06) 2px,
+    rgba(255, 255, 255, 0.06) 5px
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   Trading card — shared structure
+--------------------------------------------------------------------------- */
+
+.trading-card {
+  --card-radius: 4.8cqw;
+  --glare-x: 50%;
+  --glare-y: 20%;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  container-type: inline-size;
+  perspective: 1600px;
+  color: var(--card-ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.trading-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+.trading-card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  cursor: pointer;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.trading-card__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  box-shadow:
+    var(--card-shadow),
+    inset 0 0 0 1px var(--card-edge);
+  color: var(--card-ink);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.trading-card__face--back {
+  transform: rotateY(180deg);
+}
+
+.trading-card__rim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: var(--card-rim-padding);
+  border-radius: inherit;
+}
+
+.trading-card__panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--card-panel-padding);
+  border: var(--card-panel-border);
+  border-radius: var(--card-panel-radius);
+  background: var(--card-panel-bg);
+}
+
+/* ---------------------------------------------------------------------------
+   Finish materials
+--------------------------------------------------------------------------- */
+
+.trading-card[data-finish="standard"] {
+  --card-bg: linear-gradient(160deg, #fdfcf9 0%, #f5f1e8 100%);
+  --card-panel-bg: transparent;
+  --card-rim-padding: 0cqw;
+  --card-panel-radius: var(--card-radius);
+  --card-panel-border: 0 solid transparent;
+  --card-edge: rgba(26, 25, 24, 0.14);
+  --card-shadow:
+    0 1px 1px rgba(26, 25, 24, 0.08),
+    0 20px 38px -18px rgba(26, 25, 24, 0.38);
+  --card-ink: #1e1b17;
+  --card-muted: #6d665b;
+  --card-line: rgba(30, 27, 23, 0.15);
+  --card-line-strong: rgba(30, 27, 23, 0.3);
+  --card-accent: #967032;
+  --card-wash: rgba(30, 27, 23, 0.04);
+  --card-panel-padding: 5cqw 5.4cqw 4.6cqw;
+}
+
+.trading-card[data-finish="textured"] {
+  --card-bg: linear-gradient(140deg, #d8c8ae 0%, #c5b396 46%, #ddcfb9 100%);
+  --card-panel-bg: #f1e8d8;
+  --card-rim-padding: 1.7cqw;
+  --card-panel-radius: calc(var(--card-radius) - 1.9cqw);
+  --card-panel-border: 1px solid rgba(72, 55, 30, 0.24);
+  --card-edge: rgba(255, 250, 240, 0.35);
+  --card-shadow:
+    0 2px 3px rgba(40, 30, 15, 0.16),
+    0 22px 42px -18px rgba(60, 44, 20, 0.48);
+  --card-ink: #2a2319;
+  --card-muted: #716553;
+  --card-line: rgba(42, 35, 25, 0.2);
+  --card-line-strong: rgba(42, 35, 25, 0.36);
+  --card-accent: #8a622a;
+  --card-wash: rgba(42, 35, 25, 0.055);
+  --card-panel-padding: 4.6cqw 5cqw 4.3cqw;
+}
+
+.trading-card[data-finish="gilded"] {
+  --card-bg: linear-gradient(
+    135deg,
+    #6a4e1c 0%,
+    #d5af5d 16%,
+    #fbebbe 30%,
+    #b08739 43%,
+    #6c501e 55%,
+    #e6c475 72%,
+    #987132 86%,
+    #f4dfa1 100%
+  );
+  --card-panel-bg: radial-gradient(
+    120% 90% at 50% 0%,
+    #1b2c24 0%,
+    #11201a 55%,
+    #0d1914 100%
+  );
+  --card-rim-padding: 2.5cqw;
+  --card-panel-radius: calc(var(--card-radius) - 2.6cqw);
+  --card-panel-border: 1px solid rgba(226, 190, 113, 0.48);
+  --card-edge: rgba(255, 241, 200, 0.55);
+  --card-shadow:
+    0 2px 3px rgba(38, 26, 8, 0.32),
+    0 24px 46px -18px rgba(86, 60, 16, 0.6);
+  --card-ink: #f4e9d2;
+  --card-muted: #b7a88a;
+  --card-line: rgba(226, 190, 113, 0.25);
+  --card-line-strong: rgba(226, 190, 113, 0.48);
+  --card-accent: #e2be71;
+  --card-wash: rgba(226, 190, 113, 0.07);
+  --card-panel-padding: 4.2cqw 4.6cqw 4cqw;
+}
+
+.trading-card[data-finish="holo"] {
+  --card-bg: linear-gradient(
+    120deg,
+    #f5b9e0 0%,
+    #a9dbff 20%,
+    #fbf0a8 40%,
+    #b5f0ce 60%,
+    #cfb9ff 80%,
+    #ffc0d2 100%
+  );
+  --card-panel-bg: linear-gradient(
+    145deg,
+    rgba(253, 251, 255, 0.97) 0%,
+    rgba(238, 242, 255, 0.94) 48%,
+    rgba(255, 244, 251, 0.96) 100%
+  );
+  --card-rim-padding: 2.4cqw;
+  --card-panel-radius: calc(var(--card-radius) - 2.5cqw);
+  --card-panel-border: 1px solid rgba(28, 27, 37, 0.13);
+  --card-edge: rgba(255, 255, 255, 0.72);
+  --card-shadow:
+    0 2px 3px rgba(28, 25, 52, 0.18),
+    0 24px 46px -18px rgba(86, 69, 136, 0.52);
+  --card-ink: #1b1a24;
+  --card-muted: #5c596d;
+  --card-line: rgba(27, 26, 36, 0.15);
+  --card-line-strong: rgba(27, 26, 36, 0.3);
+  --card-accent: #6a4c9c;
+  --card-wash: rgba(106, 76, 156, 0.06);
+  --card-panel-padding: 4.2cqw 4.6cqw 4cqw;
+}
+
+/* ---------------------------------------------------------------------------
+   Finish overlays
+--------------------------------------------------------------------------- */
+
+.finish-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.finish-overlay--standard::after {
+  content: "";
+  position: absolute;
+  inset: 2.3cqw;
+  border: 1px solid var(--card-line);
+  border-radius: calc(var(--card-radius) - 2.2cqw);
+  opacity: 0.72;
+}
+
+.finish-overlay--textured {
+  background-image:
+    url("/textures/grain.svg"),
+    repeating-linear-gradient(
+      0deg,
+      rgba(65, 46, 20, 0.055) 0,
+      rgba(65, 46, 20, 0.055) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.1) 0,
+      rgba(255, 255, 255, 0.1) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  background-size:
+    160px 160px,
+    auto,
+    auto;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+}
+
+.finish-overlay__weave {
+  position: absolute;
+  inset: 1.7cqw;
+  border-radius: var(--card-panel-radius);
+  box-shadow:
+    inset 0 0 0 1px rgba(60, 42, 18, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.finish-overlay--gilded::after {
+  content: "";
+  position: absolute;
+  inset: 1.1cqw;
+  border: 1px solid rgba(255, 244, 208, 0.38);
+  border-radius: calc(var(--card-radius) - 1.1cqw);
+}
+
+.finish-overlay--holo::after {
+  content: "";
+  position: absolute;
+  inset: 1.1cqw;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: calc(var(--card-radius) - 1.1cqw);
+}
+
+.finish-overlay--holo {
+  background: linear-gradient(
+    118deg,
+    rgba(255, 141, 206, 0.25) 0%,
+    rgba(127, 210, 255, 0.2) 22%,
+    rgba(255, 242, 145, 0.25) 44%,
+    rgba(134, 244, 202, 0.2) 64%,
+    rgba(191, 150, 255, 0.25) 82%,
+    rgba(255, 160, 192, 0.22) 100%
+  );
+  background-size: 220% 220%;
+  mix-blend-mode: soft-light;
+  animation: holo-shift 10s ease-in-out infinite alternate;
+}
+
+.finish-overlay__foil {
+  position: absolute;
+  inset: -20%;
+  background: repeating-linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0) 14px,
+    rgba(255, 255, 255, 0.2) 15px,
+    rgba(255, 255, 255, 0) 17px
+  );
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+}
+
+.finish-overlay__shine {
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    108deg,
+    transparent 38%,
+    rgba(255, 244, 208, 0.24) 47%,
+    rgba(255, 255, 255, 0.05) 52%,
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+  animation: card-sheen 7.5s ease-in-out infinite;
+}
+
+.finish-overlay--holo .finish-overlay__shine {
+  animation-duration: 5.5s;
+  opacity: 0.85;
+}
+
+.finish-overlay__glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--glare-x) var(--glare-y),
+    rgba(255, 244, 208, 0.3) 0%,
+    rgba(255, 244, 208, 0) 44%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  mix-blend-mode: screen;
+}
+
+.trading-card:hover .finish-overlay__glare,
+.trading-card:focus-visible .finish-overlay__glare {
+  opacity: 1;
+}
+
+@keyframes card-sheen {
+  0% {
+    transform: translateX(-55%) rotate(0.001deg);
+  }
+  55%,
+  100% {
+    transform: translateX(55%) rotate(0.001deg);
+  }
+}
+
+@keyframes holo-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Card typography (scales with the card via container query units)
+--------------------------------------------------------------------------- */
+
+.trading-card .tc-kicker {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 2.35cqw;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--card-muted);
+  white-space: nowrap;
+}
+
+.trading-card .tc-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--font-cormorant), "Iowan Old Style", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--card-ink);
+  -webkit-box-orient: vertical;
+}
+
+.tc-title--front {
+  font-size: 7.4cqw;
+  line-height: 0.94;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tc-title--back {
+  font-size: 7.3cqw;
+  font-weight: 700;
+  line-height: 0.96;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.trading-card .tc-artist {
+  overflow: hidden;
+  margin: 1.3cqw 0 0;
+  font-size: 3.05cqw;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+  color: var(--card-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-edition {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 2.55cqw;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: var(--card-ink);
+}
+
+.tc-museum {
+  overflow: hidden;
+  font-size: 2.3cqw;
+  line-height: 1.2;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--card-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Front */
+
+.tc-front {
+  height: 100%;
+  gap: 3.2cqw;
+}
+
+.tc-front__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.tc-rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.15cqw;
+  font-size: 2.3cqw;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--card-accent);
+  white-space: nowrap;
+}
+
+.tc-rarity__icon {
+  width: 3cqw;
+  height: 3cqw;
+}
+
+.tc-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--card-line);
+  border-radius: 1.3cqw;
+  background: #1a1714;
+}
+
+.tc-art__image {
+  object-fit: cover;
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.trading-card:hover .tc-art__image {
+  transform: scale(1.025);
+}
+
+.tc-art__glass {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0) 22%,
+    rgba(0, 0, 0, 0) 68%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  pointer-events: none;
+}
+
+.tc-art__verified {
+  position: absolute;
+  top: 2.4cqw;
+  right: 2.4cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 1.2cqw 2cqw;
+  border: 1px solid rgba(226, 190, 113, 0.5);
+  border-radius: 999px;
+  background: rgba(17, 16, 14, 0.62);
+  color: #f3e3bf;
+  font-size: 2.15cqw;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.tc-art__verified-icon {
+  width: 2.7cqw;
+  height: 2.7cqw;
+}
+
+.tc-front__caption {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.tc-front__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  margin-top: 2.7cqw;
+  padding-top: 2.2cqw;
+  border-top: 1px solid var(--card-line);
+}
+
+/* Back — Curator's Placard */
+
+.tc-back {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.tc-back__header {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.tc-back__header .tc-kicker {
+  color: var(--card-ink);
+  font-size: 2.65cqw;
+  opacity: 0.72;
+}
+
+.tc-back__edition {
+  flex: none;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 2.75cqw;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: var(--card-ink);
+  opacity: 0.55;
+}
+
+.tc-back__titleblock {
+  flex: none;
+  margin-top: 2.6cqw;
+}
+
+.tc-back .tc-artist {
+  margin-top: 1.5cqw;
+  font-size: 3.6cqw;
+  font-weight: 500;
+  letter-spacing: 0.012em;
+  color: var(--card-ink);
+  opacity: 0.8;
+}
+
+.tc-back__bottom {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3.2cqw;
+  margin-top: auto;
+  padding-top: 3cqw;
+}
+
+.tc-back__fact {
+  margin: 0;
+  font-size: 3.85cqw;
+  line-height: 1.5;
+  color: var(--card-ink);
+  opacity: 0.7;
+}
+
+.tc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5cqw 1.5cqw;
+  margin: 1.6cqw 0 0;
+  font-size: 3.35cqw;
+  line-height: 1.4;
+  color: var(--card-ink);
+  opacity: 0.74;
+}
+
+.tc-facts span[aria-hidden="true"] {
+  opacity: 0.45;
+}
+
+.tc-provenance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding-top: 3.2cqw;
+  border-top: 1px solid var(--card-line);
+}
+
+.tc-provenance__copy {
+  min-width: 0;
+}
+
+.tc-provenance .tc-label {
+  margin: 0;
+  font-size: 2.35cqw;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--card-muted);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.tc-provenance__owner {
+  margin: 1.6cqw 0 0;
+  font-size: 3.05cqw;
+  line-height: 1.25;
+  color: var(--card-ink);
+  opacity: 0.75;
+}
+
+.tc-provenance__owner strong {
+  font-weight: 500;
+}
+
+.tc-provenance__meta {
+  margin: 0.8cqw 0 0;
+  font-size: 2.6cqw;
+  line-height: 1.35;
+  color: var(--card-muted);
+}
+
+.tc-seal {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5cqw;
+  width: 14.5cqw;
+  aspect-ratio: 1;
+  border: 1px solid var(--card-accent);
+  border-radius: 999px;
+  color: var(--card-accent);
+  opacity: 0.82;
+}
+
+.tc-seal__icon {
+  width: 4.1cqw;
+  height: 4.1cqw;
+}
+
+.tc-seal__text {
+  font-size: 2.05cqw;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Flat single-face states used only while rasterizing a PNG share image. */
+
+.trading-card.is-exporting-front .trading-card__inner,
+.trading-card.is-exporting-back .trading-card__inner {
+  transform: none !important;
+  transition: none !important;
+}
+
+.trading-card.is-exporting-front .trading-card__face--back,
+.trading-card.is-exporting-back .trading-card__face--front {
+  display: none !important;
+}
+
+.trading-card.is-exporting-back .trading-card__face--back {
+  transform: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Card motion preferences
+--------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .finish-overlay__shine,
+  .finish-overlay--holo {
+    animation: none;
+  }
+
+  .trading-card:hover .tc-art__image {
+    transform: none;
+  }
 }

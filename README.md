@@ -1,36 +1,168 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Placard
 
-## Getting Started
+**The museum, collected.** Placard is an open-source, mobile-first trading card game for art museums. Photograph works in the room to mint **Field Capture** cards from your own photo, open daily **Archive** packs of public-domain art, complete themed collections, arrange a Gallery Wall, and trade with friends.
 
-First, run the development server:
+> Placard is an independent project and is not affiliated with, endorsed by, or sponsored by The Metropolitan Museum of Art, the Art Institute of Chicago, or any other museum.
+
+## Status
+
+**Phases 1–4 are implemented.**
+
+- `npm run dev` now boots the real app flow: Supabase anonymous sign-in → chosen collector handle → live profile, empty collection, catalog, friends, trades, wishlist, and daily pack state from Postgres.
+- Without Supabase env vars, `npm run dev` opens the same new-collector flow in local guest mode: handle onboarding, empty collection, local daily packs, wishlist, wall, and recycle stored in this browser. With env vars and migrations applied, Supabase anonymous auth and Postgres take over automatically.
+- API-backed actions are wired end to end: Field Capture crop/compress/identify + Local Discovery, daily packs, duplicate recycling, adding friends by username/code/QR, Trade Builder, accepting/declining/withdrawing trades, Report/Block, and client-side PNG export.
+- Card back typography was rebalanced: heavier title/artist/date block, slightly larger description and provenance.
+
+## Included
+
+- Next.js 16 App Router, TypeScript, Tailwind CSS v4, `framer-motion`, `lucide-react`, `zod`, `server-only`
+- Minimal Editorial Gallery design: hairline panels, neutral light/Evening Vault dark themes, no top header, bottom tab bar with Capture in the center
+- Pure presentational `TradingCard`: tap/swipe/keyboard 3D flip in four server-rolled finishes
+- Live Home lobby, Binder/Collections, Capture, Social, and Profile screens; one-time museum etiquette reminder and always-visible Capture warnings
+- **Database:** 7 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, anonymous onboarding, Storage bucket policy, and a 49-work global Met CC0 seed
+- **Capture + economy:** Canvas crop/resize/compression with EXIF stripping, in-memory haversine verification, Gemini 2.5 Flash structured identification, capture rate limiting, edition numbering, daily packs, duplicate recycling
+- **Social + sharing:** friend requests, QR generation/scanning, Trade Builder, atomic accept/decline, reports, blocks, and single-face PNG export
+
+## Getting started
+
+Requires Node.js 20.9 or newer.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Useful checks:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm run seed:dry
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Configuration
 
-## Learn More
+Copy `.env.example` to `.env.local`:
 
-To learn more about Next.js, take a look at the following resources:
+| Variable | Purpose | Client-safe |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Contact / takedown email in Settings | Yes |
+| `NEXT_PUBLIC_REPO_URL` | Repository URL for the GitHub Issues link | Yes |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Yes |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (RLS applies) | Yes |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for economy writes, trade RPCs, and seeding | **No** |
+| `GEMINI_API_KEY` | Server-only Gemini key for Field Capture identification | **No** |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Never prefix secrets with `NEXT_PUBLIC_`. Server-only values are read in `src/server/` and `src/lib/supabase/admin.ts` only.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Supabase + BYOK setup
 
-## Deploy on Vercel
+1. Create a Supabase project and fill in `.env.local` from **Project Settings → API**.
+2. Apply migrations (or paste them into the SQL editor in filename order):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase db push
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   Migrations create: `profiles` (with onboarding), `artworks`, `user_cards`, `collections`, `collection_artworks`, `wishlists`, `friendships`, `trades`, `trade_items`, `reports`, `capture_attempts`; profile bootstrap and guards; RLS and minimal grants; `set_username`, `match_artworks`, `execute_trade`, `mint_user_card`, `claim_daily_pack`, `consume_capture_attempt`, `recycle_user_card`, `create_trade`, `block_user`, `send_friend_request`; and the `capture-photos` Storage bucket/policies.
+
+3. Seed public-domain art (validated by dry run at 49 CC0 works):
+
+   ```bash
+   npm run seed:dry   # fetch + validate without touching Supabase
+   npm run seed       # upsert artworks, collections, and collection links
+   ```
+
+4. Enable **Anonymous Sign-Ins** in Supabase Auth providers (Authentication → Sign In / Providers).
+5. Add `GEMINI_API_KEY` to `.env.local`, restart `npm run dev`, and the app will issue a real guest pass and ask for a collector handle.
+
+## API routes
+
+All routes authenticate first, validate with Zod, delegate to one `src/server/*.service.ts` function, and return `{ error, code }` on failure.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/capture/identify` | Multipart JPEG/WebP + optional `lat`/`lng`; Vision safety + identification, `pg_trgm` match, in-memory GPS check, Storage upload, mint. `mode=local_discovery` mints a manual Local Discovery. |
+| `POST /api/packs/open` | Free daily Archive pack of 3 random CC0 works with cooldown claim. |
+| `POST /api/cards/:id/recycle` | Recycle a duplicate copy into Museum Tickets. |
+| `POST /api/friends` | Friend request by username or friend code (auto-accepts reverse pending). |
+| `POST /api/trades` | Create a pending 1-for-1 to 3-for-3 trade. |
+| `POST /api/trades/:id/accept` | Atomic `execute_trade` acceptance by the receiver. |
+| `POST /api/trades/:id/decline` | Receiver declines / sender withdraws. |
+| `POST /api/reports` | Report a card or profile with a reason. |
+| `POST /api/blocks` | Block a collector, cancelling pending trades between both users. |
+
+`GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` stay server-side. Raw GPS coordinates are compared in memory and never persisted or logged.
+
+## Architecture
+
+```text
+├── scripts/
+│   └── seed-met.ts             # Global CC0 Met seed (--dry-run supported)
+├── supabase/migrations/        # 6 ordered SQL migrations
+└── src/
+    ├── app/
+    │   ├── (tabs)/             # layout + Home, Binder, Capture, Social, Profile
+    │   ├── api/                # capture, packs, cards, friends, trades, reports, blocks
+    │   ├── globals.css
+    │   ├── layout.tsx
+    │   ├── manifest.ts
+    │   └── not-found.tsx
+    ├── components/
+    │   ├── ui/                 # Button, Modal, Avatar, SegmentedControl, PageIntro, Toasts
+    │   ├── card/               # TradingCard, CardBack, FinishOverlay, CardDetailModal
+    │   ├── home/               # daily pack, featured card, recent cards, wishlist radar
+    │   ├── binder/             # BinderScreen, CollectionProgress, CollectionShowcase, CardGrid
+    │   ├── capture/            # CaptureScreen, CropCanvas, LocalDiscoveryForm, MintingRevealModal, EtiquetteModal
+    │   ├── social/             # SocialScreen, TradeBuilderModal, TradeRequestCard, ReportModal, FriendQrModal, FriendsPanel, WishlistMatches, GalleryWall
+    │   ├── profile/            # ProfileScreen, CosmeticsShelf, SettingsPanel
+    │   ├── layout/             # BottomNav
+    │   ├── providers/          # ThemeProvider, AuthProvider, AuthGate, GameProvider (live Supabase or local guest)
+    │   └── pwa/                # ServiceWorkerRegistrar
+    ├── hooks/                  # useCountdown, useHydrated, useModalDismiss
+    ├── lib/
+    │   ├── supabase/           # client.ts, server.ts, admin.ts (server-only)
+    │   ├── image/processCapture.ts
+    │   ├── share/exportCardPng.ts
+    │   ├── geo.ts, card-mapper.ts, api-client.ts, constants.ts, selectors.ts, utils.ts
+    │   ├── local-catalog.ts, local-guest.ts (no-config guest mode)
+    │   └── mock-data.ts (static cosmetic reward names)
+    │   └── card.ts
+    ├── server/                 # every file starts with import "server-only"
+    │   ├── errors.ts, auth.ts, finish.ts, rate-limit.ts, vision.ts
+    │   ├── card-records.ts
+    │   ├── capture.service.ts, pack.service.ts, trade.service.ts
+    │   ├── moderation.service.ts, friends.service.ts
+    └── types/
+        ├── database.ts
+        ├── api.ts
+        └── game.ts
+```
+
+## Data & art
+
+- The repo contains **no artwork image files**. Remote public-domain images load through Next.js image optimization.
+- The live catalog and user state come from Supabase. `mock-data.ts` now only provides the static cosmetics definitions used for collection rewards; artwork records are no longer shown from mock data.
+- The database is seeded globally from The Met Open Access: Asian Art (8), Arts of Africa (4), Arts of Oceania (3), Arts of the Americas (4), Islamic Art (5), Egyptian Art (3), Greek and Roman Art (3), Ancient Near Eastern Art (2), European Paintings (6), The American Wing (4), Photographs (2), Medieval Art (2), and Drawings and Prints (3).
+- `artworks` includes `culture`, `period`, `region`, and `object_type`; `artist` and `movement` are optional. The card back's metadata line falls back through movement → period → culture for non-Western works.
+- The seed builds two factual sentences from museum metadata, rejects non-CC0 records, and removes placeholder "Unknown artist" credits in favor of culture where available.
+
+## Security & privacy
+
+- RLS + column grants keep finishes, ownership, editions, Verified Visit, tickets, cosmetics, and trades server-managed. Guard triggers add defence in depth.
+- `execute_trade` and every economy RPC are executable by `service_role` only; API routes authenticate the caller with the user-scoped server client first.
+- Local Discovery records use `license_code = 'LOCAL'` and are never drawn in Archive packs (packs filter `license_code = 'CC0'`).
+- Capture photos upload to `capture-photos/<user-id>/<uuid>.(jpg|webp)`; bucket rules enforce JPEG/WebP and 5 MB. Client Canvas re-encoding strips EXIF/GPS before upload.
+- Duplicate recycling pays 2 / 3 / 6 / 12 tickets for Standard / Textured Canvas / Gilded Gold / Holographic Foil.
+
+## Roadmap
+
+- **Phases 1–4 (done):** foundation, data layer, capture + economy + packs, and social/moderation/export features.
+- **Runtime:** live Supabase anonymous session and onboarding when configured; local guest mode with the same onboarding and persisted starter catalog when not configured.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
