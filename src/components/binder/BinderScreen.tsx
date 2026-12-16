@@ -10,6 +10,7 @@ import {
   SegmentedControl,
   type SegmentOption,
 } from "@/components/ui/SegmentedControl";
+import { FINISH_ORDER } from "@/lib/constants";
 import { mockCosmetics } from "@/lib/mock-data";
 import {
   getCollectionProgress,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/selectors";
 import type { BinderTab, Collection } from "@/types/game";
 
-type BinderSort = "owned" | "title";
+type BinderSort = "owned" | "rarity-desc" | "rarity-asc" | "title";
 
 const BINDER_TABS: SegmentOption<BinderTab>[] = [
   { value: "all", label: "All Cards" },
@@ -41,6 +42,33 @@ export function BinderScreen() {
   const ownedByArtwork = getPrimaryOwnedCards(cards);
   const ownedArtworkIds = new Set(ownedByArtwork.keys());
   const sortedArtworks = [...artworks].sort((a, b) => {
+    if (sortMode === "rarity-desc" || sortMode === "rarity-asc") {
+      const aEntry = ownedByArtwork.get(a.id);
+      const bEntry = ownedByArtwork.get(b.id);
+
+      if (aEntry && !bEntry) {
+        return -1;
+      }
+
+      if (!aEntry && bEntry) {
+        return 1;
+      }
+
+      if (aEntry && bEntry) {
+        const rarityDifference =
+          FINISH_ORDER.indexOf(aEntry.card.finish) -
+          FINISH_ORDER.indexOf(bEntry.card.finish);
+
+        if (rarityDifference !== 0) {
+          return sortMode === "rarity-desc"
+            ? -rarityDifference
+            : rarityDifference;
+        }
+      }
+
+      return a.title.localeCompare(b.title);
+    }
+
     if (sortMode === "owned") {
       const ownershipDifference =
         Number(!ownedByArtwork.has(a.id)) - Number(!ownedByArtwork.has(b.id));
@@ -112,6 +140,8 @@ export function BinderScreen() {
                 className="h-9 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <option value="owned">Owned first</option>
+                <option value="rarity-desc">Rarity: high to low</option>
+                <option value="rarity-asc">Rarity: low to high</option>
                 <option value="title">Title A–Z</option>
               </select>
             </label>
