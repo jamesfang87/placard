@@ -133,3 +133,27 @@ export function getWishlistMatches(
     (card) => card.isForTrade && wantedIds.has(card.artworkId),
   );
 }
+
+export function getRecycleCandidate(
+  cards: CardWithArtwork[],
+  artworkId: string,
+): CardWithArtwork | null {
+  const copies = cards.filter((card) => card.artworkId === artworkId);
+
+  if (copies.length < 2) {
+    return null;
+  }
+
+  // Keep the best copy (highest finish, newest capture) and recycle the worst extra.
+  const sorted = [...copies].sort((a, b) => {
+    const rankDifference = finishRank(b) - finishRank(a);
+
+    if (rankDifference !== 0) {
+      return rankDifference;
+    }
+
+    return Date.parse(b.capturedAt) - Date.parse(a.capturedAt);
+  });
+
+  return sorted[sorted.length - 1] ?? null;
+}

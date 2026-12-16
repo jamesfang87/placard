@@ -20,6 +20,7 @@ import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { postJson } from "@/lib/api-client";
 import { getCaptureTypeLabel, getEditionLabel } from "@/lib/card";
 import { FINISH_META, RECYCLE_TICKET_PAYOUTS } from "@/lib/constants";
+import { getRecycleCandidate } from "@/lib/selectors";
 import { exportCardAsPng } from "@/lib/share/exportCardPng";
 import { cn, formatSlotNumber } from "@/lib/utils";
 import type { BlockResponse } from "@/types/api";
@@ -110,10 +111,10 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
   const { artwork } = card;
   const isOwned = card.ownerId === userId;
   const isWishlisted = wishlistArtworkIds.includes(artwork.id);
-  const duplicateCount = cards.filter(
-    (candidate) => candidate.artworkId === artwork.id,
-  ).length;
-  const canRecycle = isOwned && duplicateCount > 1;
+  const recycleCandidate = isOwned
+    ? getRecycleCandidate(cards, artwork.id)
+    : null;
+  const canRecycle = recycleCandidate !== null;
   const FinishIcon = FINISH_ICONS[card.finish];
   const finishMeta = FINISH_META[card.finish];
 
@@ -283,12 +284,16 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
             {isOwned ? (
               <CardActionRow
                 label="Recycle Duplicate"
-                description={canRecycle ? "Duplicate copy" : "No duplicate"}
+                description={
+                  recycleCandidate
+                    ? `Recycle extra ${FINISH_META[recycleCandidate.finish].label} copy`
+                    : "No duplicate"
+                }
                 disabled={!canRecycle}
                 onClick={() => recycleCard(card.id)}
                 trailing={
                   <span className="shrink-0 font-mono text-[11px] text-muted">
-                    +{RECYCLE_TICKET_PAYOUTS[card.finish]}
+                    +{RECYCLE_TICKET_PAYOUTS[recycleCandidate?.finish ?? card.finish]}
                   </span>
                 }
               />

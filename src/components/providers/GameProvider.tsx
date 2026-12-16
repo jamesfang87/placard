@@ -36,6 +36,10 @@ import {
   updateLocalCard,
 } from "@/lib/local-guest";
 import { localCatalogArtworks } from "@/lib/local-catalog";
+import {
+  getPrimaryOwnedCards,
+  getRecycleCandidate,
+} from "@/lib/selectors";
 import { createClient } from "@/lib/supabase/client";
 import { formatCardDate, formatSlotNumber } from "@/lib/utils";
 import type {
@@ -822,35 +826,53 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const recycledCard = getRecycleCandidate(cards, card.artworkId);
+
+      if (!recycledCard) {
+        showToast("Only duplicate copies can be recycled.", "error");
+        return;
+      }
+
+      const recycledCardId = recycledCard.id;
+
       void (async () => {
         try {
           const result: RecycleCardResponse = isLocal
-            ? recycleLocalCard(cardId)
+            ? recycleLocalCard(recycledCardId)
             : await postJson<RecycleCardResponse>(
-                `/api/cards/${cardId}/recycle`,
+                `/api/cards/${recycledCardId}/recycle`,
                 {},
               );
           setTickets(result.museum_tickets);
           setCards((current) =>
-            current.filter((candidate) => candidate.id !== cardId),
+            current.filter((candidate) => candidate.id !== recycledCardId),
           );
           setRecentCards((current) =>
-            current.filter((candidate) => candidate.id !== cardId),
+            current.filter((candidate) => candidate.id !== recycledCardId),
           );
           setTradeableCards((current) =>
-            current.filter((candidate) => candidate.id !== cardId),
+            current.filter((candidate) => candidate.id !== recycledCardId),
           );
           setWishlistMatches((current) =>
-            current.filter((match) => match.card.id !== cardId),
+            current.filter((match) => match.card.id !== recycledCardId),
           );
           setTrades((current) =>
             current.filter(
               (view) =>
-                view.yourCard.id !== cardId && view.theirCard.id !== cardId,
+                view.yourCard.id !== recycledCardId &&
+                view.theirCard.id !== recycledCardId,
             ),
           );
+
+          if (activeCardId === recycledCardId) {
+            const replacement = getPrimaryOwnedCards(
+              cards.filter((candidate) => candidate.id !== recycledCardId),
+            ).get(card.artworkId)?.card;
+            setActiveCardId(replacement?.id ?? null);
+          }
+
           showToast(
-            `Recycled for ${result.payout} Museum Tickets · ${RECYCLE_TICKET_PAYOUTS[card.finish]} ticket rate.`,
+            `Recycled for ${result.payout} Museum Tickets · ${RECYCLE_TICKET_PAYOUTS[recycledCard.finish]} ticket rate.`,
             "success",
           );
         } catch (error) {
@@ -861,7 +883,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
       })();
     },
-    [cards, isLocal, showToast],
+    [activeCardId, cards, isLocal, showToast],
   );
 
   const isSwitchingProfile =
