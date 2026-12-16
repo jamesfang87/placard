@@ -39,6 +39,7 @@ interface AuthContextValue {
   isAnonymous: boolean;
   needsOnboarding: boolean;
   completeOnboarding: (username: string) => Promise<void>;
+  createAccount: (username: string, password: string) => Promise<void>;
   linkAccount: (password: string) => Promise<void>;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -89,6 +90,19 @@ async function loadProfileRow(userId: string): Promise<CollectorProfileRow> {
   }
 
   return data;
+}
+
+function describeUsernameError(message: string): string {
+  if (message.includes("USERNAME_TAKEN")) {
+    return "That handle is already taken. Try another.";
+  }
+  if (message.includes("INVALID_USERNAME")) {
+    return "Use 3–24 lowercase letters, numbers, dots, or underscores.";
+  }
+  if (message.includes("UNAUTHENTICATED")) {
+    return "Your session expired. Refresh and try again.";
+  }
+  return "Could not save that handle. Try again.";
 }
 
 interface AuthInitResult {
@@ -318,16 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
 
       if (error) {
-        if (error.message.includes("USERNAME_TAKEN")) {
-          throw new Error("That handle is already taken. Try another.");
-        }
-        if (error.message.includes("INVALID_USERNAME")) {
-          throw new Error("Use 3–24 lowercase letters, numbers, dots, or underscores.");
-        }
-        if (error.message.includes("UNAUTHENTICATED")) {
-          throw new Error("Your guest session expired. Refresh and try again.");
-        }
-        throw new Error("Could not save that handle. Try again.");
+        throw new Error(describeUsernameError(error.message));
       }
 
       const sessionResult = await supabase.auth.getSession();
@@ -349,6 +354,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(updatedProfile);
     },
     [isLocal, user],
+  );
+
+  const createAccount = useCallback(
+    async (username: string, password: string): Promise<void> => {
+      if (isLocal) {
+        await completeOnboarding(username);
+        return;
+      }
+
+      if (!isValidUsername(username)) {
+        throw new Error("Use 3–24 lowercase letters, numbers, dots, or underscores.");
+      }
+
+      if (password.length < 8) {
+        throw new Error("Use a password with at least 8 characters.");
+      }
+
+      if (!user) {
+        throw new Error("Your session expired. Refresh the page and try again.");
+      }
+
+      const supabase = createClient();
+      const { error: usernameError } = await supabase.rpc("set_username", {
+        p_username: username,
+      });
+
+      if (usernameError) {
+        throw new Error(describeUsernameError(usernameError.message));
+      }
+
+      // Convert the temporary guest session into a permanent username+password
+      // account before exposing the app, so a new user is never left as a guest.
+      const linked = await postJson<LinkAccountResponse>("/api/account/link", {
+        password,
+      });
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: usernameToLoginEmail(linked.username),
+          password,
+        });
+
+      if (signInError || !data.user) {
+        throw new Error(
+          "Your account was created, but automatic sign-in failed. Sign in with your username and password.",
+        );
+      }
+
+      const createdProfile = await loadProfileRow(data.user.id);
+      markIntroTourPending(data.user.id);
+      setUser(data.user);
+      setProfile(createdProfile);
+      setStatus("ready");
+    },
+    [completeOnboarding, isLocal, user],
   );
 
   const linkAccount = useCallback(
@@ -451,6 +510,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAnonymous,
       needsOnboarding: Boolean(profile && profile.onboarded_at === null),
       completeOnboarding,
+      createAccount,
       linkAccount,
       signIn,
       signOut,
@@ -459,6 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       completeOnboarding,
+      createAccount,
       isAnonymous,
       isLocal,
       linkAccount,

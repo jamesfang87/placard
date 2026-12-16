@@ -20,7 +20,7 @@
 - Minimal Editorial Gallery design: hairline panels, neutral light/Evening Vault dark themes, no top header, bottom tab bar with Capture in the center
 - `TradingCard` in five server-rolled finishes (Standard, Textured Canvas, Gilded Gold, Holographic Foil, and Mythic Celestial Filigree), plus an inspectable 3D card record with drag/tap/keyboard rotation, dynamic glare, foil shimmer, and readable card backs
 - Live Home, Binder/Collections, Capture, Social, Profile, and separate `/shop` Pack Shop screens; per-collector first-open camera courtesy warning
-- **Accounts:** anonymous guest pass → link a password for your username (Supabase Auth) → sign in with username + password on any device, no email required; optional sign-in from onboarding
+- **Accounts:** new collectors create a permanent username + password account during onboarding (no email required); returning collectors sign in with username + password from the same screen. Legacy anonymous guest passes can still link a password in Settings.
 - **Database:** 10 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, atomic focused-pack purchase RPC, anonymous onboarding, Storage bucket policy, and a 116-work global Met CC0 seed
 - **Capture + economy:** Canvas crop/resize/compression with EXIF stripping, in-memory haversine verification, Gemini 2.5 Flash structured identification, capture rate limiting, edition numbering, free daily packs, 5 category-themed focused packs for 8 Museum Tickets each (collection-only pools, 3× wishlist weighting), duplicate recycling
 - **Social + sharing:** friend requests, QR generation/scanning, Trade Builder, atomic accept/decline, reports, blocks, and single-face PNG export

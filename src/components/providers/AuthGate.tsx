@@ -29,11 +29,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     profile,
     needsOnboarding,
     completeOnboarding,
+    createAccount,
     retry,
     isLocal,
   } = useAuth();
   const router = useRouter();
   const [handle, setHandle] = useState("");
+  const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -93,11 +95,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
         return;
       }
 
+      if (!isLocal && password.length < 8) {
+        setFormError("Use a password with at least 8 characters.");
+        return;
+      }
+
       setIsSubmitting(true);
       setFormError(null);
 
       try {
-        await completeOnboarding(normalized);
+        if (isLocal) {
+          await completeOnboarding(normalized);
+        } else {
+          await createAccount(normalized, password);
+        }
         router.replace("/");
       } catch (error) {
         setFormError(
@@ -112,10 +123,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <AuthFrame>
         <p className="eyebrow">New collector</p>
         <h1 className="mt-3 font-serif text-[2.6rem] leading-[0.98] tracking-[-0.02em] text-ink">
-          Choose a username.
+          {isLocal ? "Choose a username." : "Create your account."}
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-muted">
-          Please enter a username to start.
+          {isLocal
+            ? "Please enter a username to start."
+            : "Choose a username and password to start."}
         </p>
 
         <form onSubmit={(event) => { void handleSubmit(event); }} className="mt-6">
@@ -142,6 +155,31 @@ export function AuthGate({ children }: { children: ReactNode }) {
             />
           </div>
 
+          {!isLocal ? (
+            <div className="mt-4">
+              <label
+                htmlFor="onboarding-password"
+                className="text-xs font-medium text-ink"
+              >
+                Password
+              </label>
+              <input
+                id="onboarding-password"
+                type="password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setFormError(null);
+                }}
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                disabled={isSubmitting}
+                className="mt-1.5 h-11 w-full rounded-lg border border-line bg-transparent px-3 text-sm text-ink placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+            </div>
+          ) : null}
+
           {formError ? (
             <p
               role="alert"
@@ -152,7 +190,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ) : null}
 
           <Button type="submit" size="lg" className="mt-5 w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Opening…" : "Start collecting"}
+            {isSubmitting
+              ? isLocal
+                ? "Opening…"
+                : "Creating account…"
+              : "Start collecting"}
           </Button>
         </form>
 
