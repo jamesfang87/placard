@@ -11,7 +11,7 @@ interface FeaturedCardStageProps {
 }
 
 export function FeaturedCardStage({ className }: FeaturedCardStageProps) {
-  const { cards } = useGame();
+  const { cards, openCard } = useGame();
   let featuredCard: CardWithArtwork | null = null;
 
   for (const card of cards) {
@@ -43,6 +43,7 @@ export function FeaturedCardStage({ className }: FeaturedCardStageProps) {
   return (
     <section
       aria-label="Featured card"
+      data-tour="featured-card"
       className={cn(
         "flex flex-col rounded-2xl border border-line bg-wall p-6 sm:p-8",
         className,
@@ -50,7 +51,10 @@ export function FeaturedCardStage({ className }: FeaturedCardStageProps) {
     >
       <div className="flex flex-1 items-center justify-center py-2">
         <div className="w-[64%] max-w-[236px]">
-          <TradingCard card={featuredCard} />
+          <TradingCard
+            card={featuredCard}
+            onActivate={() => openCard(featuredCard.id)}
+          />
         </div>
       </div>
 

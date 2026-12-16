@@ -519,6 +519,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      purchase_focus_pack: {
+        Args: {
+          p_user_id: string;
+          p_collection_id: string;
+          p_artwork_ids: string[];
+          p_finishes: string[];
+          p_cost: number;
+        };
+        Returns: Json;
+      };
       mint_user_card: {
         Args: {
           p_artwork_id: string;

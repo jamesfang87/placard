@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+
 import { useGame } from "@/components/providers/GameProvider";
 import { Button } from "@/components/ui/Button";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -38,6 +41,14 @@ export function DailyPackPanel({ className }: DailyPackPanelProps) {
         recycle duplicates.
       </p>
 
+      <Link
+        href="/shop"
+        className="mt-3 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
+      >
+        Want a specific work? Visit the Pack Shop
+        <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
+      </Link>
+
       <div className="mt-6 flex flex-1 flex-col justify-center gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[11px] text-muted">
@@ -56,6 +67,7 @@ export function DailyPackPanel({ className }: DailyPackPanelProps) {
           size="lg"
           onClick={openPack}
           disabled={!isReady}
+          data-tour="daily-pack"
           className="w-full sm:w-auto"
         >
           {isReady

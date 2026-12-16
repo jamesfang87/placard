@@ -1,5 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
+import {
+  AccountModal,
+  type AccountMode,
+} from "@/components/profile/AccountModal";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { useGame } from "@/components/providers/GameProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/Button";
@@ -13,7 +20,35 @@ interface SettingsPanelProps {
 export function SettingsPanel({ className }: SettingsPanelProps) {
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useGame();
+  const { isAnonymous, isLocal, profile, signOut } = useAuth();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountMode, setAccountMode] = useState<AccountMode>("link");
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const isDark = theme === "dark";
+
+  const openAccount = (mode: AccountMode): void => {
+    setAccountMode(mode);
+    setAccountOpen(true);
+  };
+
+  const handleSignOut = async (): Promise<void> => {
+    if (isSigningOut) {
+      return;
+    }
+
+    setIsSigningOut(true);
+
+    try {
+      await signOut();
+      showToast("Signed out. Starting a fresh guest pass.", "success");
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Could not sign out.",
+        "error",
+      );
+      setIsSigningOut(false);
+    }
+  };
 
   return (
     <section
@@ -67,24 +102,61 @@ export function SettingsPanel({ className }: SettingsPanelProps) {
         </div>
 
         <div className="py-4">
-          <p className="text-[13px] font-medium text-ink">
-            You&apos;re collecting as a guest
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            This collection lives only in this browser. Clearing site data or
-            switching devices will erase it unless you link an account. No
-            email or phone is required to link one later.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={() =>
-              showToast("Account linking is not available yet.")
-            }
-          >
-            Link an account
-          </Button>
+          {isAnonymous ? (
+            <>
+              <p className="text-[13px] font-medium text-ink">
+                You&apos;re collecting as a guest
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                This collection is tied to this browser. Clearing site data or
+                switching devices will erase it unless you link it with a
+                password for your username.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openAccount("link")}
+                >
+                  Link an account
+                </Button>
+                {!isLocal ? (
+                  <button
+                    type="button"
+                    onClick={() => openAccount("signin")}
+                    className="text-xs font-medium text-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
+                  >
+                    Already have an account? Sign in
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[13px] font-medium text-ink">
+                Account linked
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Signed in as{" "}
+                <span className="font-medium text-ink">
+                  @{profile?.username ?? "collector"}
+                </span>{" "}
+                with your username and password. Your collection now follows
+                this account across devices.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={isSigningOut}
+                onClick={() => {
+                  void handleSignOut();
+                }}
+              >
+                {isSigningOut ? "Signing out…" : "Sign out"}
+              </Button>
+            </>
+          )}
         </div>
 
         <div className="py-4">
@@ -122,6 +194,14 @@ export function SettingsPanel({ className }: SettingsPanelProps) {
           </div>
         </div>
       </div>
+
+      <AccountModal
+        open={accountOpen}
+        mode={accountMode}
+        onClose={() => setAccountOpen(false)}
+        onModeChange={setAccountMode}
+        onSuccess={(message) => showToast(message, "success")}
+      />
     </section>
   );
 }

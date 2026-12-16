@@ -41,7 +41,7 @@ export function Modal({
       {open ? (
         <motion.div
           key="modal-root"
-          className="fixed inset-0 z-[70] overflow-y-auto"
+          className="fixed inset-0 z-[85] overflow-y-auto"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

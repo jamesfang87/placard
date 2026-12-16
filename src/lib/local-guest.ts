@@ -5,12 +5,15 @@ import {
   PACK_COOLDOWN_MS,
   PACK_SIZE,
   RECYCLE_TICKET_PAYOUTS,
+  SHOP_PACK_COST,
+  SHOP_WISHLIST_WEIGHT,
 } from "@/lib/constants";
 import {
   getLocalArtwork,
   localCatalogArtworks,
   localCatalogCollections,
 } from "@/lib/local-catalog";
+import type { BuyShopPackResponse } from "@/types/api";
 import type { Database } from "@/types/database";
 import type {
   Artwork,
@@ -365,4 +368,117 @@ export function recycleLocalCard(cardId: string): {
   });
 
   return { card_id: cardId, payout, museum_tickets: nextTickets };
+}
+
+function pickWeightedLocalArtworks(
+  catalog: Artwork[],
+  wishlistIds: ReadonlySet<string>,
+  count: number,
+): Artwork[] {
+  const pool = catalog.map((artwork) => ({
+    artwork,
+    weight: wishlistIds.has(artwork.id) ? SHOP_WISHLIST_WEIGHT : 1,
+  }));
+  const picked: Artwork[] = [];
+
+  while (picked.length < count && pool.length > 0) {
+    const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let chosenIndex = pool.length - 1;
+
+    for (let index = 0; index < pool.length; index += 1) {
+      const entry = pool[index];
+
+      if (!entry) {
+        continue;
+      }
+
+      if (roll < entry.weight) {
+        chosenIndex = index;
+        break;
+      }
+
+      roll -= entry.weight;
+    }
+
+    const [chosen] = pool.splice(chosenIndex, 1);
+
+    if (chosen) {
+      picked.push(chosen.artwork);
+    }
+  }
+
+  return picked;
+}
+
+export function buyLocalShopPack(collectionId: string): BuyShopPackResponse {
+  const state = readLocalGuest();
+  const collection = localCatalogCollections.find(
+    (candidate) => candidate.id === collectionId,
+  );
+
+  if (!collection) {
+    throw new Error("That pack is not available.");
+  }
+
+  const pool = collection.artworkIds
+    .map((artworkId) => getLocalArtwork(artworkId))
+    .filter((artwork): artwork is Artwork => artwork !== null);
+
+  if (pool.length < PACK_SIZE) {
+    throw new Error("This pack needs at least three works.");
+  }
+
+  if (state.profile.museumTickets < SHOP_PACK_COST) {
+    throw new Error(
+      "Not enough Museum Tickets. Recycle duplicate cards to earn more.",
+    );
+  }
+
+  const picks = pickWeightedLocalArtworks(
+    pool,
+    new Set(state.wishlistArtworkIds),
+    PACK_SIZE,
+  );
+  const capturedAt = new Date().toISOString();
+  const newCards: LocalGuestCard[] = picks.map((artwork) => {
+    const existing = state.cards.filter(
+      (card) =>
+        card.artworkId === artwork.id && card.captureType === "archive_draw",
+    ).length;
+
+    return {
+      id: crypto.randomUUID(),
+      artworkId: artwork.id,
+      ownerId: state.profile.id,
+      originalCapturerId: state.profile.id,
+      captureType: "archive_draw",
+      userPhotoUrl: null,
+      finish: rollLocalFinish(),
+      editionNumber: existing + 1,
+      isVerifiedVisit: false,
+      capturedAt,
+      isForTrade: false,
+      gallerySlot: null,
+    };
+  });
+  const nextTickets = state.profile.museumTickets - SHOP_PACK_COST;
+  const nextState: LocalGuestState = {
+    ...state,
+    profile: { ...state.profile, museumTickets: nextTickets },
+    cards: [...newCards, ...state.cards],
+  };
+  writeLocalGuest(nextState);
+
+  return {
+    cards: newCards
+      .map((card) => cardToAppCard(nextState, card))
+      .filter((card): card is CardWithArtwork => card !== null),
+    museum_tickets: nextTickets,
+    pack: {
+      id: collection.id,
+      name: collection.name,
+      cost: SHOP_PACK_COST,
+    },
+  };
 }

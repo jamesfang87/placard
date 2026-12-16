@@ -45,6 +45,16 @@ export interface OpenPackResponse {
   next_available_at: string;
 }
 
+export interface BuyShopPackResponse {
+  cards: CardWithArtwork[];
+  museum_tickets: number;
+  pack: {
+    id: string;
+    name: string;
+    cost: number;
+  };
+}
+
 export interface RecycleCardResponse {
   card_id: string;
   payout: number;
@@ -74,6 +84,11 @@ export interface ReportResponse {
 
 export interface BlockResponse {
   blocked_user_id: string;
+}
+
+export interface LinkAccountResponse {
+  username: string;
+  linked: true;
 }
 
 export interface FriendRequestResponse {

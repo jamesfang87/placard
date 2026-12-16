@@ -1,18 +1,39 @@
 "use client";
 
 import { ArrowUpRight, Plus, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 import { TradingCard } from "@/components/card/TradingCard";
+import { Modal } from "@/components/ui/Modal";
+import { getCardImageUrl } from "@/lib/card";
+import { FINISH_META } from "@/lib/constants";
 import type { CardWithArtwork } from "@/types/game";
 
 interface GalleryWallProps {
   slots: (CardWithArtwork | null)[];
+  ownedCards: CardWithArtwork[];
+  onPin: (cardId: string) => void;
   onUnpin: (cardId: string) => void;
+  onOpenCard: (cardId: string) => void;
 }
 
-export function GalleryWall({ slots, onUnpin }: GalleryWallProps) {
+export function GalleryWall({
+  slots,
+  ownedCards,
+  onPin,
+  onUnpin,
+  onOpenCard,
+}: GalleryWallProps) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const pinnedCount = slots.filter((card) => card !== null).length;
+  const unpinnedCards = ownedCards.filter((card) => card.gallerySlot === null);
+
+  const handlePin = (cardId: string): void => {
+    onPin(cardId);
+    setPickerOpen(false);
+  };
 
   return (
     <section
@@ -35,7 +56,10 @@ export function GalleryWall({ slots, onUnpin }: GalleryWallProps) {
         {slots.map((card, index) =>
           card ? (
             <div key={card.id} className="relative">
-              <TradingCard card={card} />
+              <TradingCard
+                card={card}
+                onActivate={() => onOpenCard(card.id)}
+              />
               <button
                 type="button"
                 onClick={() => onUnpin(card.id)}
@@ -47,15 +71,16 @@ export function GalleryWall({ slots, onUnpin }: GalleryWallProps) {
               </button>
             </div>
           ) : (
-            <Link
+            <button
               key={`empty-slot-${index}`}
-              href="/binder"
-              aria-label="Empty wall slot. Add a work from the binder."
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              aria-label="Add a work to the gallery wall"
               className="flex aspect-[5/7] flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-strong text-muted transition-colors hover:border-ink/35 hover:text-ink"
             >
               <Plus size={15} strokeWidth={1.7} aria-hidden="true" />
               <span className="text-xs">Add work</span>
-            </Link>
+            </button>
           ),
         )}
       </div>
@@ -69,6 +94,72 @@ export function GalleryWall({ slots, onUnpin }: GalleryWallProps) {
           <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
         </Link>
       </div>
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        eyebrow="Gallery Wall"
+        title="Add a work"
+      >
+        <div className="px-6 pb-6 sm:px-7 sm:pb-7">
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Choose one of your cards to pin to the wall.
+          </p>
+
+          {unpinnedCards.length === 0 ? (
+            <div className="mt-5 rounded-xl border border-dashed border-line-strong p-5 text-center">
+              <p className="text-sm text-ink">No cards available to pin yet.</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Open a Daily Archive pack or capture a work in the museum first.
+              </p>
+              <Link
+                href="/"
+                onClick={() => setPickerOpen(false)}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-ink underline decoration-line-strong underline-offset-4"
+              >
+                Go to Home
+                <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <ul className="mt-4 max-h-[55dvh] divide-y divide-line overflow-y-auto border-y border-line">
+              {unpinnedCards.map((card) => (
+                <li key={card.id}>
+                  <button
+                    type="button"
+                    onClick={() => handlePin(card.id)}
+                    className="group flex w-full items-center gap-3 py-3 text-left transition-opacity hover:opacity-70"
+                  >
+                    <span className="relative h-[58px] w-[42px] shrink-0 overflow-hidden rounded-[5px] bg-surface-sunken">
+                      <Image
+                        src={getCardImageUrl(card)}
+                        alt=""
+                        fill
+                        sizes="42px"
+                        className="object-cover"
+                        style={{
+                          objectPosition: card.artwork.imagePosition ?? "50% 50%",
+                        }}
+                      />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 block font-serif text-[17px] font-medium leading-[1.08] text-ink">
+                        {card.artwork.title}
+                      </span>
+                      <span className="mt-1 block truncate text-[11px] text-muted">
+                        {card.artwork.artist} · {FINISH_META[card.finish].label}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full border border-line-strong px-3 py-1.5 text-[11px] font-medium text-ink transition-colors group-hover:border-ink">
+                      Pin
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Modal>
     </section>
   );
 }

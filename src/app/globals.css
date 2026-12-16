@@ -716,19 +716,17 @@ a,
 }
 
 .tc-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5cqw 1.5cqw;
+  display: -webkit-box;
+  overflow: hidden;
   margin: 1.6cqw 0 0;
   font-size: 3.35cqw;
   line-height: 1.4;
   color: var(--card-ink);
   opacity: 0.74;
-}
-
-.tc-facts span[aria-hidden="true"] {
-  opacity: 0.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .tc-provenance {
@@ -837,5 +835,815 @@ a,
 
   .trading-card:hover .tc-art__image {
     transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   3D card inspector
+--------------------------------------------------------------------------- */
+
+.finish-overlay__shade,
+.finish-overlay__sparkle {
+  display: none;
+}
+
+.trading-card:not(.is-inspecting) .finish-overlay__shine,
+.trading-card:not(.is-inspecting) .finish-overlay__glare {
+  display: none;
+}
+
+.trading-card[data-finish="gilded"]:not(.is-inspecting) .finish-overlay__shine,
+.trading-card[data-finish="holo"]:not(.is-inspecting) .finish-overlay__shine,
+.trading-card[data-finish="gilded"]:not(.is-inspecting) .finish-overlay__glare,
+.trading-card[data-finish="holo"]:not(.is-inspecting) .finish-overlay__glare {
+  display: block;
+}
+
+.card-inspector {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.card-inspector__shadow {
+  position: absolute;
+  right: 8%;
+  bottom: 2px;
+  left: 8%;
+  z-index: 0;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.66) 0%,
+    rgba(0, 0, 0, 0.26) 42%,
+    rgba(0, 0, 0, 0) 74%
+  );
+  filter: blur(12px);
+  pointer-events: none;
+  transition:
+    transform 0.58s cubic-bezier(0.2, 0.72, 0.2, 1),
+    opacity 0.58s ease;
+}
+
+.card-inspector.is-dragging .card-inspector__shadow {
+  transition: none;
+}
+
+.trading-card.is-inspecting {
+  perspective: 1500px;
+}
+
+.trading-card.is-inspecting .trading-card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  cursor: inherit;
+  touch-action: none;
+  transform-style: preserve-3d;
+  transition: transform 0.58s cubic-bezier(0.2, 0.72, 0.2, 1);
+  will-change: transform;
+}
+
+.trading-card.is-inspecting.is-dragging .trading-card__inner {
+  transition: none;
+}
+
+.trading-card.is-inspecting .trading-card__face {
+  box-shadow:
+    var(--card-shadow),
+    inset 0 0 0 1px var(--card-edge),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.2s linear;
+}
+
+.trading-card.is-inspecting:hover .tc-art__image {
+  transform: none;
+}
+
+.trading-card.is-inspecting .finish-overlay__shade {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background:
+    radial-gradient(
+      circle at var(--face-shade-x) var(--face-shade-y),
+      rgba(255, 255, 255, 0.15),
+      transparent 44%
+    ),
+    linear-gradient(
+      calc(var(--face-foil-angle) + 90deg),
+      rgba(0, 0, 0, 0.22),
+      transparent 42%,
+      rgba(255, 255, 255, 0.07) 68%,
+      rgba(0, 0, 0, 0.16)
+    );
+  mix-blend-mode: soft-light;
+  opacity: 0.95;
+}
+
+.trading-card.is-inspecting .finish-overlay__glare {
+  display: block;
+  background: radial-gradient(
+    circle at var(--face-glare-x) var(--face-glare-y),
+    rgba(255, 252, 240, 0.85) 0%,
+    rgba(255, 248, 225, 0.32) 14%,
+    rgba(255, 244, 210, 0) 46%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.14 + var(--face-specular) * 0.48);
+  transition: none;
+}
+
+.trading-card.is-inspecting[data-finish="standard"] .finish-overlay__glare,
+.trading-card.is-inspecting[data-finish="textured"] .finish-overlay__glare {
+  mix-blend-mode: soft-light;
+  opacity: calc(0.08 + var(--face-specular) * 0.34);
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .finish-overlay__glare {
+  background: radial-gradient(
+    circle at var(--face-glare-x) var(--face-glare-y),
+    rgba(255, 240, 178, 0.92) 0%,
+    rgba(255, 223, 136, 0.36) 16%,
+    rgba(255, 216, 120, 0) 48%
+  );
+  opacity: calc(0.2 + var(--face-specular) * 0.62);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .finish-overlay__glare {
+  background: radial-gradient(
+    circle at var(--face-glare-x) var(--face-glare-y),
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(196, 240, 255, 0.24) 9%,
+    rgba(255, 180, 238, 0.14) 19%,
+    rgba(255, 240, 190, 0) 35%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.12 + var(--face-specular) * 0.34);
+}
+
+.trading-card.is-inspecting .finish-overlay__shine {
+  inset: 0;
+  display: block;
+  background-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 28%,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 248, 224, 0.38) 46%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(255, 244, 208, 0.3) 54%,
+    transparent 66%,
+    transparent 100%
+  );
+  background-repeat: no-repeat;
+  background-position: calc(50% + var(--face-shine-shift)) 50%;
+  background-size: 220% 100%;
+  mix-blend-mode: screen;
+  opacity: calc(0.14 + var(--face-specular) * 0.28);
+  filter: blur(1px);
+  transform: none;
+  animation: none;
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .finish-overlay__shine {
+  background-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 28%,
+    rgba(255, 240, 180, 0.5) 42%,
+    rgba(255, 252, 230, 0.95) 49%,
+    rgba(198, 148, 52, 0.62) 56%,
+    transparent 70%,
+    transparent 100%
+  );
+  opacity: calc(0.32 + var(--face-specular) * 0.56);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .finish-overlay__shine {
+  background-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 45%,
+    rgba(255, 132, 221, 0.22) 48%,
+    rgba(255, 240, 170, 0.26) 49%,
+    rgba(255, 255, 255, 0.68) 50%,
+    rgba(126, 232, 255, 0.28) 51%,
+    rgba(190, 150, 255, 0.2) 52.5%,
+    transparent 55%,
+    transparent 100%
+  );
+  background-size: 150% 100%;
+  mix-blend-mode: screen;
+  opacity: calc(0.12 + var(--face-specular) * 0.26);
+  filter: blur(0.4px);
+}
+
+.trading-card.is-inspecting .finish-overlay--holo {
+  background: linear-gradient(
+    var(--face-foil-angle),
+    transparent 0%,
+    rgba(255, 121, 207, 0) 44%,
+    rgba(255, 121, 207, 0.42) 46.5%,
+    rgba(255, 236, 142, 0.44) 48.5%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(118, 226, 255, 0.46) 51.5%,
+    rgba(126, 255, 214, 0.38) 53%,
+    rgba(190, 145, 255, 0.36) 55%,
+    transparent 57.5%,
+    transparent 100%
+  );
+  background-position: var(--face-foil-x) var(--face-foil-y);
+  background-size: 155% 155%;
+  mix-blend-mode: overlay;
+  opacity: 0.78;
+  animation: none;
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .finish-overlay__foil {
+  inset: 0;
+  background: repeating-linear-gradient(
+    var(--face-foil-angle),
+    rgba(255, 255, 255, 0) 0 11px,
+    rgba(255, 119, 211, 0.3) 12px 14px,
+    rgba(255, 255, 255, 0.24) 15px 16px,
+    rgba(104, 220, 255, 0.32) 17px 19px,
+    rgba(255, 240, 142, 0.26) 20px 21px,
+    rgba(117, 255, 211, 0.28) 22px 25px,
+    rgba(255, 255, 255, 0) 26px 40px
+  );
+  background-position: var(--face-foil-x) var(--face-foil-y);
+  background-size: 190% 190%;
+  mix-blend-mode: overlay;
+  opacity: calc(0.12 + var(--face-specular) * 0.24);
+  filter: saturate(1.25);
+  -webkit-mask-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 34%,
+    rgba(0, 0, 0, 0.95) 43%,
+    rgba(0, 0, 0, 0.78) 52%,
+    transparent 64%
+  );
+  mask-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 34%,
+    rgba(0, 0, 0, 0.95) 43%,
+    rgba(0, 0, 0, 0.78) 52%,
+    transparent 64%
+  );
+}
+
+.trading-card.is-inspecting .finish-overlay__sparkle {
+  position: absolute;
+  inset: -8%;
+  display: block;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.95) 0 1.1px, transparent 1.8px),
+    radial-gradient(circle at 50% 50%, rgba(255, 242, 170, 0.92) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 50% 50%, rgba(170, 235, 255, 0.92) 0 1.2px, transparent 1.9px);
+  background-position:
+    calc(50% + var(--face-sparkle-x)) calc(50% + var(--face-sparkle-y)),
+    calc(40% + var(--face-sparkle-y)) calc(60% - var(--face-sparkle-x)),
+    calc(65% - var(--face-sparkle-x)) calc(35% + var(--face-sparkle-y));
+  background-size:
+    47px 43px,
+    71px 59px,
+    89px 73px;
+  mix-blend-mode: screen;
+  opacity: calc(0.12 + var(--face-specular) * 0.5);
+  -webkit-mask-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 6%,
+    rgba(0, 0, 0, 0.9) 32%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 88%
+  );
+  mask-image: linear-gradient(
+    var(--face-foil-angle),
+    transparent 6%,
+    rgba(0, 0, 0, 0.9) 32%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 88%
+  );
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .finish-overlay__sparkle {
+  opacity: calc(0.06 + var(--face-specular) * 0.3);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .finish-overlay__sparkle {
+  opacity: calc(0.05 + var(--face-specular) * 0.22);
+}
+
+/* Keep all card text above the moving light layers so the finish never washes out type. */
+.trading-card.is-inspecting .tc-front__header,
+.trading-card.is-inspecting .tc-front__caption,
+.trading-card.is-inspecting .tc-art__verified,
+.trading-card.is-inspecting .tc-back__header,
+.trading-card.is-inspecting .tc-back__titleblock,
+.trading-card.is-inspecting .tc-back__bottom {
+  position: relative;
+  z-index: 6;
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay--holo {
+  opacity: 0.26;
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__foil {
+  opacity: calc(0.04 + var(--face-specular) * 0.1);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__shine {
+  opacity: calc(0.05 + var(--face-specular) * 0.11);
+  filter: blur(2px);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__glare {
+  opacity: calc(0.02 + var(--face-specular) * 0.08);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__sparkle {
+  opacity: calc(0.02 + var(--face-specular) * 0.08);
+}
+
+.trading-card.is-inspecting[data-finish="holo"] .trading-card__face--back .finish-overlay__shade {
+  opacity: 0.32;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trading-card.is-inspecting .trading-card__inner,
+  .card-inspector__shadow {
+    transition: none;
+  }
+}
+
+/* Keep the gilded back legible: the foil rim and gold glint stay visible, but
+   the specular sweep is much quieter behind the curator's placard text. */
+
+.trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__shine {
+  opacity: calc(0.1 + var(--face-specular) * 0.2);
+  filter: blur(2px);
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__glare {
+  opacity: calc(0.06 + var(--face-specular) * 0.2);
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__sparkle {
+  opacity: calc(0.03 + var(--face-specular) * 0.12);
+}
+
+.trading-card.is-inspecting[data-finish="gilded"] .trading-card__face--back .finish-overlay__shade {
+  opacity: 0.5;
+}
+
+/* ---------------------------------------------------------------------------
+   Pack Shop — 3D booster pack designs
+--------------------------------------------------------------------------- */
+
+.shop-pack-card {
+  overflow: hidden;
+  background:
+    radial-gradient(90% 46% at 50% 20%, var(--pack-glow), transparent 70%),
+    var(--surface);
+}
+
+.shop-pack-card__stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 386px;
+  padding: 24px 12px 26px;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(58% 52% at 50% 44%, var(--pack-glow), transparent 72%),
+    linear-gradient(
+      158deg,
+      color-mix(in srgb, var(--pack-a) 42%, var(--surface)) 0%,
+      var(--bg) 100%
+    );
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.shop-pack-card__stage::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.16) 0.6px,
+    transparent 0.9px
+  );
+  background-size: 15px 15px;
+  opacity: 0.28;
+  content: "";
+  pointer-events: none;
+}
+
+.shop-pack-scene {
+  position: relative;
+  width: min(206px, 72%);
+  aspect-ratio: 5 / 8;
+  perspective: 1050px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.shop-pack img,
+.trading-card img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.shop-pack-scene__shadow {
+  position: absolute;
+  right: -6%;
+  bottom: -16px;
+  left: 8%;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.24) 45%,
+    transparent 72%
+  );
+  filter: blur(11px);
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
+.shop-pack {
+  --pack-rx: -4deg;
+  --pack-ry: -13deg;
+  --pack-gx: 28%;
+  --pack-gy: 6%;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: rotateX(var(--pack-rx)) rotateY(var(--pack-ry));
+  transform-style: preserve-3d;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+.shop-pack__crimp {
+  position: absolute;
+  right: 2px;
+  left: 2px;
+  z-index: 4;
+  height: 15px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(0, 0, 0, 0.26)),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.28) 0 1px,
+      transparent 1px 4px,
+      rgba(0, 0, 0, 0.3) 4px 5px,
+      transparent 5px 8px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--pack-accent) 58%, #111111) 0%,
+      var(--pack-accent) 24%,
+      color-mix(in srgb, var(--pack-accent) 55%, #000000) 48%,
+      var(--pack-accent) 76%,
+      color-mix(in srgb, var(--pack-accent) 52%, #000000) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.48);
+}
+
+.shop-pack__crimp--top {
+  top: 0;
+  border-radius: 7px 7px 2px 2px;
+}
+
+.shop-pack__crimp--bottom {
+  bottom: 0;
+  border-radius: 2px 2px 7px 7px;
+}
+
+.shop-pack__body {
+  position: absolute;
+  inset: 10px 0;
+  overflow: hidden;
+  border-radius: 5px;
+  background: linear-gradient(155deg, var(--pack-a) 0%, var(--pack-b) 82%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 0 24px rgba(0, 0, 0, 0.36),
+    0 28px 34px -18px rgba(0, 0, 0, 0.72);
+}
+
+.shop-pack__body::before {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      transparent 7%,
+      transparent 93%,
+      rgba(0, 0, 0, 0.28) 100%
+    ),
+    repeating-linear-gradient(
+      95deg,
+      rgba(255, 255, 255, 0.07) 0 1px,
+      transparent 1px 7px
+    );
+  opacity: 0.65;
+  content: "";
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.shop-pack__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.shop-pack[data-theme="asian"] .shop-pack__pattern {
+  background-image:
+    radial-gradient(
+      circle at 78% 16%,
+      transparent 0 26px,
+      rgba(239, 199, 125, 0.55) 27px 28px,
+      transparent 29px
+    ),
+    repeating-radial-gradient(
+      ellipse at 0% 100%,
+      transparent 0 12px,
+      rgba(239, 199, 125, 0.3) 13px 14px,
+      transparent 15px 20px
+    );
+  opacity: 0.72;
+}
+
+.shop-pack[data-theme="islamic"] .shop-pack__pattern {
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent 46%,
+      rgba(228, 193, 111, 0.42) 47% 53%,
+      transparent 54%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 46%,
+      rgba(228, 193, 111, 0.34) 47% 53%,
+      transparent 54%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(108, 224, 207, 0.3) 0 2.5px,
+      transparent 3.5px
+    );
+  background-size:
+    28px 28px,
+    28px 28px,
+    28px 28px;
+  opacity: 0.62;
+}
+
+.shop-pack[data-theme="ancient"] .shop-pack__pattern {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(231, 196, 124, 0.22) 0 1px,
+      transparent 1px 9px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 12px,
+      rgba(231, 196, 124, 0.24) 12px 13px,
+      transparent 13px 24px
+    );
+  background-size: 24px 24px;
+  opacity: 0.55;
+}
+
+.shop-pack[data-theme="americas"] .shop-pack__pattern {
+  background-image:
+    linear-gradient(135deg, rgba(240, 201, 113, 0.34) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(240, 201, 113, 0.34) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(70, 171, 162, 0.3) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(70, 171, 162, 0.3) 25%, transparent 25%);
+  background-position: 0 0;
+  background-size: 26px 26px;
+  opacity: 0.46;
+}
+
+.shop-pack[data-theme="european"] .shop-pack__pattern {
+  background-image:
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(236, 215, 164, 0.52) 0 1.2px,
+      transparent 1.9px
+    ),
+    radial-gradient(
+      ellipse at 50% 50%,
+      transparent 0 7px,
+      rgba(236, 215, 164, 0.3) 8px 9px,
+      transparent 10px
+    );
+  background-position:
+    0 0,
+    12px 12px;
+  background-size:
+    24px 24px,
+    48px 48px;
+  opacity: 0.55;
+}
+
+.shop-pack[data-theme="classic"] .shop-pack__pattern {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.16) 0 2px,
+    transparent 2px 14px
+  );
+  opacity: 0.4;
+}
+
+.shop-pack__face {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 15px 15px 12px;
+}
+
+.shop-pack__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-pack__brand {
+  font-family: var(--font-cormorant), "Iowan Old Style", Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--pack-accent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.65);
+  text-transform: uppercase;
+}
+
+.shop-pack__series {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 6.5px;
+  line-height: 1;
+  letter-spacing: 0.17em;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.shop-pack__art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  background: #111111;
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.28),
+    0 10px 18px -9px rgba(0, 0, 0, 0.82),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.shop-pack__hero {
+  object-fit: cover;
+}
+
+.shop-pack__art-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    transparent 28%,
+    transparent 60%,
+    rgba(0, 0, 0, 0.44) 100%
+  );
+  pointer-events: none;
+}
+
+.shop-pack__seal {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border: 1.5px solid var(--pack-accent);
+  border-radius: 999px;
+  background: #111111;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(0, 0, 0, 0.32);
+}
+
+.shop-pack__seal img {
+  object-fit: cover;
+}
+
+.shop-pack__label {
+  flex: none;
+  min-height: 59px;
+  margin-top: 10px;
+}
+
+.shop-pack__title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--font-cormorant), "Iowan Old Style", Georgia, serif;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: #fbf3e1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.shop-pack__subtitle {
+  margin: 5px 0 0;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 6.5px;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  color: var(--pack-accent);
+  text-transform: uppercase;
+}
+
+.shop-pack__footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 6px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.58);
+  text-transform: uppercase;
+}
+
+.shop-pack__gloss {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: 5px;
+  background:
+    radial-gradient(
+      circle at var(--pack-gx) var(--pack-gy),
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.12) 18%,
+      transparent 43%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.15) 40%,
+      rgba(255, 255, 255, 0.47) 49%,
+      rgba(255, 255, 255, 0.12) 57%,
+      transparent 72%
+    );
+  opacity: 0.78;
+  content: "";
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.shop-pack:hover .shop-pack__gloss {
+  opacity: 0.94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-pack,
+  .shop-pack__gloss {
+    transition: none;
   }
 }

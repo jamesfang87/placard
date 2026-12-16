@@ -15,7 +15,7 @@ import {
   PACK_OPEN_ANIMATION_MS,
   PACK_SIZE,
 } from "@/lib/constants";
-import type { CardWithArtwork } from "@/types/game";
+import type { CardWithArtwork, PackSource } from "@/types/game";
 
 type PackStage = "sealed" | "opening" | "revealed";
 
@@ -100,11 +100,7 @@ function SealedPack({ onOpen }: { onOpen: () => void }) {
 
       <motion.div
         className="mt-8"
-        animate={
-          shouldReduceMotion
-            ? undefined
-            : { y: [0, -6, 0] }
-        }
+        animate={shouldReduceMotion ? undefined : { y: [0, -6, 0] }}
         transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
       >
         <ArchivePack reducedMotion={shouldReduceMotion} />
@@ -163,11 +159,20 @@ function OpeningPack() {
 
 function RevealedPack({
   cards,
+  source,
   onClose,
+  onOpenCard,
 }: {
   cards: CardWithArtwork[];
+  source: PackSource;
   onClose: () => void;
+  onOpenCard: (cardId: string) => void;
 }) {
+  const eyebrow =
+    source.kind === "shop"
+      ? `${source.name} · focused pack`
+      : "Archive draw · preview";
+
   return (
     <motion.div
       key="revealed"
@@ -178,7 +183,7 @@ function RevealedPack({
       className="flex w-full max-w-4xl flex-col items-center text-center"
     >
       <p className="eyebrow" style={{ color: OVERLAY_FAINT }}>
-        Archive draw · preview
+        {eyebrow}
       </p>
       <h2
         id="pack-modal-title"
@@ -187,7 +192,10 @@ function RevealedPack({
       >
         Three works, <em className="font-medium italic">unsealed.</em>
       </h2>
-      <div className="mt-7 grid w-full grid-cols-1 gap-7 sm:grid-cols-3 sm:gap-5">
+      <p className="mt-3 text-xs" style={{ color: OVERLAY_MUTED }}>
+        Tap a card to inspect it in 3D.
+      </p>
+      <div className="mt-6 grid w-full grid-cols-1 gap-7 sm:grid-cols-3 sm:gap-5">
         {cards.map((card, index) => (
           <motion.div
             key={card.id}
@@ -200,7 +208,7 @@ function RevealedPack({
             }}
             className="mx-auto w-full max-w-[224px]"
           >
-            <TradingCard card={card} />
+            <TradingCard card={card} onActivate={() => onOpenCard(card.id)} />
             <p
               className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em]"
               style={{ color: OVERLAY_MUTED }}
@@ -224,9 +232,19 @@ function RevealedPack({
   );
 }
 
-export function PackOpeningModal() {
-  const { isPackOpen, closePack, packCards } = useGame();
-  const [stage, setStage] = useState<PackStage>("sealed");
+function PackModalSession({
+  cards,
+  source,
+  onClose,
+}: {
+  cards: CardWithArtwork[];
+  source: PackSource;
+  onClose: () => void;
+}) {
+  const { openCard } = useGame();
+  const [stage, setStage] = useState<PackStage>(
+    source.kind === "shop" ? "revealed" : "sealed",
+  );
   const openTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -242,10 +260,10 @@ export function PackOpeningModal() {
       return;
     }
 
-    closePack();
-  }, [closePack, stage]);
+    onClose();
+  }, [onClose, stage]);
 
-  useModalDismiss(isPackOpen, handleDismiss);
+  useModalDismiss(true, handleDismiss);
 
   const handleBreakSeal = (): void => {
     if (stage !== "sealed") {
@@ -259,51 +277,70 @@ export function PackOpeningModal() {
     }, PACK_OPEN_ANIMATION_MS);
   };
 
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pack-modal-title"
+      className="fixed inset-0 z-[75] overflow-y-auto"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-black/85 backdrop-blur-sm"
+      />
+      <div className="relative flex min-h-full flex-col items-center justify-center px-4 py-12 sm:px-6">
+        {stage !== "opening" ? (
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Close pack"
+            className="absolute right-4 top-4 z-20 flex size-10 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white sm:right-6 sm:top-6"
+          >
+            <X size={18} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        ) : null}
+
+        <AnimatePresence mode="wait">
+          {stage === "sealed" ? <SealedPack onOpen={handleBreakSeal} /> : null}
+          {stage === "opening" ? <OpeningPack /> : null}
+          {stage === "revealed" ? (
+            <RevealedPack
+              cards={cards}
+              source={source}
+              onClose={handleDismiss}
+              onOpenCard={openCard}
+            />
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  );
+}
+
+export function PackOpeningModal() {
+  const { isPackOpen, closePack, packCards, packSource } = useGame();
+
   if (typeof document === "undefined") {
     return null;
   }
 
-  return createPortal(
-    <AnimatePresence onExitComplete={() => setStage("sealed")}>
-      {isPackOpen ? (
-        <motion.div
-          key="pack-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pack-modal-title"
-          className="fixed inset-0 z-[75] overflow-y-auto"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-        >
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 bg-black/85 backdrop-blur-sm"
-          />
-          <div className="relative flex min-h-full flex-col items-center justify-center px-4 py-12 sm:px-6">
-            {stage !== "opening" ? (
-              <button
-                type="button"
-                onClick={handleDismiss}
-                aria-label="Close pack"
-                className="absolute right-4 top-4 z-20 flex size-10 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white sm:right-6 sm:top-6"
-              >
-                <X size={18} strokeWidth={1.7} aria-hidden="true" />
-              </button>
-            ) : null}
+  const sessionKey = `${packSource.kind}-${
+    packCards.map((card) => card.id).join("|") || "empty"
+  }`;
 
-            <AnimatePresence mode="wait">
-              {stage === "sealed" ? (
-                <SealedPack onOpen={handleBreakSeal} />
-              ) : null}
-              {stage === "opening" ? <OpeningPack /> : null}
-              {stage === "revealed" ? (
-                <RevealedPack cards={packCards} onClose={handleDismiss} />
-              ) : null}
-            </AnimatePresence>
-          </div>
-        </motion.div>
+  return createPortal(
+    <AnimatePresence>
+      {isPackOpen ? (
+        <PackModalSession
+          key={sessionKey}
+          cards={packCards}
+          source={packSource}
+          onClose={closePack}
+        />
       ) : null}
     </AnimatePresence>,
     document.body,

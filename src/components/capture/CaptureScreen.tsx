@@ -49,9 +49,13 @@ interface ManualEntryContext {
 const ALLOWED_MIME_TYPES = new Set<string>(ALLOWED_IMAGE_MIME_TYPES);
 const MAX_MEDIUM_LENGTH = 120;
 
-function readEtiquetteAcknowledgement(): boolean {
+function etiquetteStorageKey(userId: string): string {
+  return `${STORAGE_KEYS.etiquette}.${userId}`;
+}
+
+function readEtiquetteAcknowledgement(userId: string): boolean {
   try {
-    return window.localStorage.getItem(STORAGE_KEYS.etiquette) === "true";
+    return window.localStorage.getItem(etiquetteStorageKey(userId)) === "true";
   } catch (error) {
     console.warn(
       "Placard could not read the etiquette reminder state.",
@@ -61,9 +65,9 @@ function readEtiquetteAcknowledgement(): boolean {
   }
 }
 
-function persistEtiquetteAcknowledgement(): void {
+function persistEtiquetteAcknowledgement(userId: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEYS.etiquette, "true");
+    window.localStorage.setItem(etiquetteStorageKey(userId), "true");
   } catch (error) {
     console.warn(
       "Placard could not save the etiquette reminder state.",
@@ -105,7 +109,7 @@ function buildCaptureFormData(
 }
 
 export function CaptureScreen() {
-  const { showToast } = useGame();
+  const { showToast, userId } = useGame();
   const { isLocal } = useAuth();
   const hydrated = useHydrated();
   const previewUrlRef = useRef<string | null>(null);
@@ -130,7 +134,7 @@ export function CaptureScreen() {
   const [verifiedVisit, setVerifiedVisit] = useState(false);
 
   const hasStoredAcknowledgement = hydrated
-    ? readEtiquetteAcknowledgement()
+    ? readEtiquetteAcknowledgement(userId)
     : false;
   const autoOpen =
     hydrated &&
@@ -206,7 +210,7 @@ export function CaptureScreen() {
   };
 
   const handleAcknowledge = (): void => {
-    persistEtiquetteAcknowledgement();
+    persistEtiquetteAcknowledgement(userId);
     setAcknowledged(true);
     setDismissedThisVisit(true);
     setManualOpen(false);

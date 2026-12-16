@@ -14,23 +14,24 @@ export function OwnedCardTile({ entry, onOpenDetails }: OwnedCardTileProps) {
 
   return (
     <div className="relative">
-      <TradingCard card={card} />
+      <TradingCard
+        card={card}
+        onActivate={() => onOpenDetails(card.id)}
+      />
 
       {count > 1 ? (
-        <span className="absolute -left-1.5 -top-1.5 z-30 rounded-full bg-ink px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-bg">
+        <span className="pointer-events-none absolute -left-1.5 -top-1.5 z-30 rounded-full bg-ink px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-bg">
           ×{count}
         </span>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() => onOpenDetails(card.id)}
-        aria-label={`Open full record for ${card.artwork.title}`}
+      <span
+        aria-hidden="true"
         title="Open full record"
-        className="absolute -right-1.5 -top-1.5 z-30 flex size-7 items-center justify-center rounded-full border border-line bg-bg text-muted transition-colors hover:text-ink"
+        className="pointer-events-none absolute -right-1.5 -top-1.5 z-30 flex size-7 items-center justify-center rounded-full border border-line bg-bg text-muted"
       >
         <Maximize2 size={12} strokeWidth={1.8} aria-hidden="true" />
-      </button>
+      </span>
     </div>
   );
 }
@@ -50,6 +51,7 @@ export function LockedCardTile({ artwork, isWishlisted }: LockedCardTileProps) {
         src={artwork.officialImageUrl}
         alt=""
         fill
+        draggable={false}
         sizes="(max-width: 640px) 50vw, 220px"
         className="object-cover opacity-30 grayscale blur-[1px] contrast-125 dark:opacity-20"
         style={{ objectPosition: artwork.imagePosition ?? "50% 50%" }}

@@ -5,20 +5,31 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 
 import {
+  mapArtworkRowToArtwork,
+  mapUserCardRowToCard,
+} from "@/lib/card-mapper";
+import {
   PACK_COOLDOWN_HOURS,
   PACK_COOLDOWN_MS,
   PACK_SIZE,
+  SHOP_PACK_COST,
+  SHOP_WISHLIST_WEIGHT,
 } from "@/lib/constants";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   loadProfileIdentity,
   mintCardRecord,
+  MintedCardSchema,
   type AdminClient,
   type ArtworkRow,
 } from "@/server/card-records";
 import { ApiError } from "@/server/errors";
 import { rollFinish } from "@/server/finish";
-import type { OpenPackResponse, RecycleCardResponse } from "@/types/api";
+import type {
+  BuyShopPackResponse,
+  OpenPackResponse,
+  RecycleCardResponse,
+} from "@/types/api";
 
 const PackClaimSchema = z.object({
   allowed: z.boolean(),
@@ -30,6 +41,17 @@ const RecycleResultSchema = z.object({
   card_id: z.string().uuid(),
   payout: z.number().int().nonnegative(),
   museum_tickets: z.number().int().nonnegative(),
+});
+
+const ShopCollectionSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string(),
+});
+
+const PurchaseFocusPackSchema = z.object({
+  museum_tickets: z.number().int().nonnegative(),
+  cards: z.array(MintedCardSchema).length(PACK_SIZE),
 });
 
 function toIsoTimestamp(value: string | undefined, fallbackMs: number): string {
@@ -203,4 +225,238 @@ export async function recycleDuplicateCard(
   }
 
   return parsed.data;
+}
+
+function pickWeightedArtworks(
+  catalog: ArtworkRow[],
+  wishlistIds: ReadonlySet<string>,
+  count: number,
+): ArtworkRow[] {
+  const pool = catalog.map((artwork) => ({
+    artwork,
+    weight: wishlistIds.has(artwork.id) ? SHOP_WISHLIST_WEIGHT : 1,
+  }));
+  const picked: ArtworkRow[] = [];
+
+  while (picked.length < count && pool.length > 0) {
+    const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = randomInt(0, Math.max(1, totalWeight));
+    let chosenIndex = pool.length - 1;
+
+    for (let index = 0; index < pool.length; index += 1) {
+      const entry = pool[index];
+
+      if (!entry) {
+        continue;
+      }
+
+      if (roll < entry.weight) {
+        chosenIndex = index;
+        break;
+      }
+
+      roll -= entry.weight;
+    }
+
+    const [chosen] = pool.splice(chosenIndex, 1);
+
+    if (chosen) {
+      picked.push(chosen.artwork);
+    }
+  }
+
+  return picked;
+}
+
+export async function buyShopPack(
+  userId: string,
+  collectionId: string,
+): Promise<BuyShopPackResponse> {
+  const admin = createAdminClient();
+  const { data: collectionData, error: collectionError } = await admin
+    .from("collections")
+    .select("id, name, description")
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (collectionError) {
+    console.error("Shop collection lookup failed:", collectionError.message);
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  if (!collectionData) {
+    throw new ApiError(404, "PACK_NOT_FOUND", "That pack is not available.");
+  }
+
+  const collection = ShopCollectionSchema.safeParse(collectionData);
+
+  if (!collection.success) {
+    console.error("Shop collection returned an unexpected shape.");
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  const { data: links, error: linksError } = await admin
+    .from("collection_artworks")
+    .select("artwork_id")
+    .eq("collection_id", collectionId);
+
+  if (linksError) {
+    console.error("Shop collection artwork lookup failed:", linksError.message);
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  const linkedIds = (links ?? []).map((link) => link.artwork_id);
+
+  if (linkedIds.length < PACK_SIZE) {
+    throw new ApiError(
+      409,
+      "PACK_UNAVAILABLE",
+      "This pack needs at least three public-domain works.",
+    );
+  }
+
+  const { data: artworkRows, error: artworksError } = await admin
+    .from("artworks")
+    .select("*")
+    .in("id", linkedIds)
+    .eq("license_code", "CC0");
+
+  if (artworksError) {
+    console.error("Shop pack artwork lookup failed:", artworksError.message);
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  const catalog = artworkRows ?? [];
+
+  if (catalog.length < PACK_SIZE) {
+    throw new ApiError(
+      409,
+      "PACK_UNAVAILABLE",
+      "This pack needs at least three public-domain works.",
+    );
+  }
+
+  const { data: wishlistRows, error: wishlistError } = await admin
+    .from("wishlists")
+    .select("artwork_id")
+    .eq("user_id", userId);
+
+  if (wishlistError) {
+    console.error("Shop wishlist lookup failed:", wishlistError.message);
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  const wishlistIds = new Set(
+    (wishlistRows ?? []).map((row) => row.artwork_id),
+  );
+  const picks = pickWeightedArtworks(catalog, wishlistIds, PACK_SIZE);
+
+  if (picks.length < PACK_SIZE) {
+    throw new ApiError(
+      409,
+      "PACK_UNAVAILABLE",
+      "This pack needs at least three public-domain works.",
+    );
+  }
+
+  const finishes = picks.map(() => rollFinish());
+  const profile = await loadProfileIdentity(admin, userId);
+  const { data, error } = await admin.rpc("purchase_focus_pack", {
+    p_user_id: userId,
+    p_collection_id: collectionId,
+    p_artwork_ids: picks.map((artwork) => artwork.id),
+    p_finishes: finishes,
+    p_cost: SHOP_PACK_COST,
+  });
+
+  if (error) {
+    if (error.message.includes("INSUFFICIENT_TICKETS")) {
+      throw new ApiError(
+        409,
+        "INSUFFICIENT_TICKETS",
+        "Not enough Museum Tickets. Recycle duplicate cards to earn more.",
+      );
+    }
+    if (error.message.includes("PROFILE_NOT_FOUND")) {
+      throw new ApiError(404, "PROFILE_NOT_FOUND", "Profile not found.");
+    }
+    if (error.message.includes("COLLECTION_NOT_FOUND")) {
+      throw new ApiError(404, "PACK_NOT_FOUND", "That pack is not available.");
+    }
+
+    console.error("Shop pack purchase failed:", error.message);
+    throw new ApiError(
+      500,
+      "PACK_PURCHASE_FAILED",
+      "Could not buy that pack. Try again.",
+    );
+  }
+
+  const parsed = PurchaseFocusPackSchema.safeParse(data);
+
+  if (!parsed.success) {
+    console.error("Shop pack purchase returned an unexpected shape.");
+    throw new ApiError(
+      500,
+      "PACK_PURCHASE_FAILED",
+      "Could not buy that pack. Try again.",
+    );
+  }
+
+  const artworkById = new Map(
+    picks.map((artwork) => [artwork.id, artwork]),
+  );
+  const cards = [];
+
+  for (const row of parsed.data.cards) {
+    const artwork = artworkById.get(row.artwork_id);
+
+    if (!artwork) {
+      console.error("Shop pack returned a card outside the selected pool.");
+      throw new ApiError(
+        500,
+        "PACK_PURCHASE_FAILED",
+        "Could not buy that pack. Try again.",
+      );
+    }
+
+    cards.push(
+      mapUserCardRowToCard(
+        row,
+        mapArtworkRowToArtwork(artwork),
+        profile.username,
+        profile.username,
+      ),
+    );
+  }
+
+  return {
+    cards,
+    museum_tickets: parsed.data.museum_tickets,
+    pack: {
+      id: collection.data.id,
+      name: collection.data.name,
+      cost: SHOP_PACK_COST,
+    },
+  };
 }

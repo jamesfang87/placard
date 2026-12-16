@@ -112,14 +112,9 @@ export interface ActivityItem {
   artworkId: string;
 }
 
-export interface ThemedPackDefinition {
-  id: string;
+export interface PackSource {
+  kind: "daily" | "shop";
   name: string;
-  eyebrow: string;
-  tagline: string;
-  ticketCost: number;
-  coverArtworkId: string;
-  artworkIds: string[];
 }
 
 export interface CollectionProgressSummary {

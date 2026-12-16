@@ -21,11 +21,14 @@ export function CardBack({ card }: CardBackProps) {
       <div className="tc-back__titleblock">
         <h3 className="tc-title tc-title--back">{artwork.title}</h3>
         <p className="tc-artist">{artwork.artist}</p>
-        <p className="tc-facts">
+        <p
+          className="tc-facts"
+          title={`${artwork.dateLabel} · ${artwork.medium} · ${artwork.movement}`}
+        >
           <span>{artwork.dateLabel}</span>
-          <span aria-hidden="true">·</span>
+          {" · "}
           <span>{artwork.medium}</span>
-          <span aria-hidden="true">·</span>
+          {" · "}
           <span>{artwork.movement}</span>
         </p>
       </div>

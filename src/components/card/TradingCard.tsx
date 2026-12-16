@@ -10,6 +10,11 @@ import { FinishOverlay } from "@/components/card/FinishOverlay";
 import { FINISH_ICONS } from "@/components/card/finishIcons";
 import { getCaptureTypeLabel, getCardImageUrl, getEditionLabel } from "@/lib/card";
 import {
+  getCardFaceInspectionStyle,
+  isBackFaceVisible,
+  type CardInspectionState,
+} from "@/lib/card-inspect";
+import {
   CARD_SWIPE_DISTANCE_PX,
   CARD_SWIPE_VELOCITY,
   FINISH_META,
@@ -23,6 +28,8 @@ interface TradingCardProps {
   onFlipChange?: (flipped: boolean) => void;
   initialFlipped?: boolean;
   interactive?: boolean;
+  onActivate?: () => void;
+  inspection?: CardInspectionState;
   className?: string;
 }
 
@@ -32,12 +39,19 @@ export function TradingCard({
   onFlipChange,
   initialFlipped = false,
   interactive = true,
+  onActivate,
+  inspection,
   className,
 }: TradingCardProps) {
   const [internalFlipped, setInternalFlipped] = useState(initialFlipped);
   const shouldReduceMotion = useReducedMotion();
   const isControlled = flipped !== undefined;
   const isFlipped = isControlled ? flipped : internalFlipped;
+  const isInspect = inspection !== undefined;
+  const isFlipMode = interactive && !isInspect && !onActivate;
+  const displayedBack = isInspect
+    ? isBackFaceVisible(inspection.rotateY)
+    : isFlipped;
   const { artwork } = card;
   const finishMeta = FINISH_META[card.finish];
   const RarityIcon = FINISH_ICONS[card.finish];
@@ -51,11 +65,17 @@ export function TradingCard({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (!interactive || (event.key !== "Enter" && event.key !== " ")) {
+    if (!interactive || isInspect || (event.key !== "Enter" && event.key !== " ")) {
       return;
     }
 
     event.preventDefault();
+
+    if (onActivate) {
+      onActivate();
+      return;
+    }
+
     updateFlipped(!isFlipped);
   };
 
@@ -81,124 +101,168 @@ export function TradingCard({
     ? { duration: 0 }
     : { type: "spring" as const, stiffness: 130, damping: 19, mass: 0.95 };
 
-  return (
-    <div
-      className={cn("trading-card", className)}
-      data-finish={card.finish}
-      role={interactive ? "button" : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-label={
-        interactive
-          ? `${artwork.title} by ${artwork.artist}. ${
-              isFlipped ? "Showing the curator's placard." : "Showing the front."
-            } Activate to flip.`
-          : undefined
-      }
-      onKeyDown={interactive ? handleKeyDown : undefined}
-      onPointerMove={interactive ? handlePointerMove : undefined}
-      onPointerLeave={interactive ? handlePointerLeave : undefined}
-    >
-      <motion.div
-        className="trading-card__inner"
-        style={{ transformStyle: "preserve-3d" }}
-        animate={{ rotateY: isFlipped ? 180 : 0 }}
-        transition={flipTransition}
-        drag={interactive && !shouldReduceMotion ? "x" : false}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.16}
-        dragMomentum={false}
-        onTap={
-          interactive
-            ? () => {
-                updateFlipped(!isFlipped);
-              }
-            : undefined
-        }
-        onDragEnd={
-          interactive
-            ? (_, info) => {
-                const passedDistance =
-                  Math.abs(info.offset.x) >= CARD_SWIPE_DISTANCE_PX;
-                const passedVelocity =
-                  Math.abs(info.velocity.x) >= CARD_SWIPE_VELOCITY;
+  const ariaLabel = isInspect
+    ? `${artwork.title} by ${artwork.artist}. ${
+        displayedBack ? "Curator's placard" : "Front"
+      } view.`
+    : onActivate
+      ? `Open full record for ${artwork.title} by ${artwork.artist}.`
+      : interactive
+        ? `${artwork.title} by ${artwork.artist}. ${
+            isFlipped ? "Showing the curator's placard." : "Showing the front."
+          } Activate to flip.`
+        : undefined;
 
-                if (passedDistance || passedVelocity) {
-                  updateFlipped(!isFlipped);
-                }
-              }
+  const faces = (
+    <>
+      <div
+        className="trading-card__face trading-card__face--front"
+        aria-hidden={displayedBack}
+        style={
+          isInspect
+            ? getCardFaceInspectionStyle(0, inspection.rotateX, inspection.rotateY)
             : undefined
         }
       >
-        <div
-          className="trading-card__face trading-card__face--front"
-          aria-hidden={isFlipped}
-        >
-          <div className="trading-card__rim">
-            <div className="trading-card__panel tc-front">
-              <header className="tc-front__header">
-                <span className="tc-kicker">
-                  {getCaptureTypeLabel(card.captureType)}
-                </span>
-                <span className="tc-rarity">
-                  <RarityIcon
-                    className="tc-rarity__icon"
-                    strokeWidth={1.8}
+        <div className="trading-card__rim">
+          <div className="trading-card__panel tc-front">
+            <header className="tc-front__header">
+              <span className="tc-kicker">
+                {getCaptureTypeLabel(card.captureType)}
+              </span>
+              <span className="tc-rarity">
+                <RarityIcon
+                  className="tc-rarity__icon"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                {finishMeta.rarityLabel}
+              </span>
+            </header>
+
+            <div className="tc-art">
+              <Image
+                src={getCardImageUrl(card)}
+                alt={`${artwork.title} by ${artwork.artist}`}
+                fill
+                draggable={false}
+                sizes="(max-width: 640px) 50vw, 360px"
+                className="tc-art__image"
+                style={{
+                  objectPosition: artwork.imagePosition ?? "50% 50%",
+                }}
+              />
+              <span className="tc-art__glass" aria-hidden="true" />
+              {card.isVerifiedVisit ? (
+                <span className="tc-art__verified">
+                  <ShieldCheck
+                    className="tc-art__verified-icon"
+                    strokeWidth={2}
                     aria-hidden="true"
                   />
-                  {finishMeta.rarityLabel}
+                  Verified visit
                 </span>
-              </header>
+              ) : null}
+            </div>
 
-              <div className="tc-art">
-                <Image
-                  src={getCardImageUrl(card)}
-                  alt={`${artwork.title} by ${artwork.artist}`}
-                  fill
-                  draggable={false}
-                  sizes="(max-width: 640px) 50vw, 360px"
-                  className="tc-art__image"
-                  style={{
-                    objectPosition: artwork.imagePosition ?? "50% 50%",
-                  }}
-                />
-                <span className="tc-art__glass" aria-hidden="true" />
-                {card.isVerifiedVisit ? (
-                  <span className="tc-art__verified">
-                    <ShieldCheck
-                      className="tc-art__verified-icon"
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                    Verified visit
-                  </span>
-                ) : null}
+            <footer className="tc-front__caption">
+              <h3 className="tc-title tc-title--front">{artwork.title}</h3>
+              <p className="tc-artist">{artwork.artist}</p>
+              <div className="tc-front__foot">
+                <span className="tc-edition">{getEditionLabel(card)}</span>
+                <span className="tc-museum">{artwork.museumShortName}</span>
               </div>
-
-              <footer className="tc-front__caption">
-                <h3 className="tc-title tc-title--front">{artwork.title}</h3>
-                <p className="tc-artist">{artwork.artist}</p>
-                <div className="tc-front__foot">
-                  <span className="tc-edition">{getEditionLabel(card)}</span>
-                  <span className="tc-museum">{artwork.museumShortName}</span>
-                </div>
-              </footer>
-            </div>
+            </footer>
           </div>
-          <FinishOverlay finish={card.finish} />
         </div>
+        <FinishOverlay finish={card.finish} />
+      </div>
 
+      <div
+        className="trading-card__face trading-card__face--back"
+        aria-hidden={!displayedBack}
+        style={
+          isInspect
+            ? getCardFaceInspectionStyle(180, inspection.rotateX, inspection.rotateY)
+            : undefined
+        }
+      >
+        <div className="trading-card__rim">
+          <div className="trading-card__panel">
+            <CardBack card={card} />
+          </div>
+        </div>
+        <FinishOverlay finish={card.finish} />
+      </div>
+    </>
+  );
+
+  return (
+    <div
+      className={cn(
+        "trading-card",
+        isInspect && "is-inspecting",
+        inspection?.dragging && "is-dragging",
+        className,
+      )}
+      data-finish={card.finish}
+      role={isInspect ? "img" : interactive ? "button" : undefined}
+      tabIndex={interactive && !isInspect ? 0 : undefined}
+      aria-label={ariaLabel}
+      onKeyDown={interactive && !isInspect ? handleKeyDown : undefined}
+      onPointerMove={interactive && !isInspect ? handlePointerMove : undefined}
+      onPointerLeave={interactive && !isInspect ? handlePointerLeave : undefined}
+    >
+      {isInspect ? (
         <div
-          className="trading-card__face trading-card__face--back"
-          aria-hidden={!isFlipped}
+          className="trading-card__inner"
+          style={{
+            transform: `rotateX(${inspection.rotateX}deg) rotateY(${inspection.rotateY}deg)`,
+            transformStyle: "preserve-3d",
+          }}
         >
-          <div className="trading-card__rim">
-            <div className="trading-card__panel">
-              <CardBack card={card} />
-            </div>
-          </div>
-          <FinishOverlay finish={card.finish} />
+          {faces}
         </div>
-      </motion.div>
+      ) : (
+        <motion.div
+          className="trading-card__inner"
+          style={{ transformStyle: "preserve-3d" }}
+          animate={{ rotateY: isFlipped ? 180 : 0 }}
+          transition={flipTransition}
+          drag={isFlipMode && !shouldReduceMotion ? "x" : false}
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.16}
+          dragMomentum={false}
+          onTap={
+            interactive
+              ? () => {
+                  if (onActivate) {
+                    onActivate();
+                    return;
+                  }
+
+                  updateFlipped(!isFlipped);
+                }
+              : undefined
+          }
+          onDragEnd={
+            isFlipMode
+              ? (_, info) => {
+                  const passedDistance =
+                    Math.abs(info.offset.x) >= CARD_SWIPE_DISTANCE_PX;
+                  const passedVelocity =
+                    Math.abs(info.velocity.x) >= CARD_SWIPE_VELOCITY;
+
+                  if (passedDistance || passedVelocity) {
+                    updateFlipped(!isFlipped);
+                  }
+                }
+              : undefined
+          }
+        >
+          {faces}
+        </motion.div>
+      )}
     </div>
   );
 }

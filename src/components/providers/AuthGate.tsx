@@ -1,7 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import {
+  AccountModal,
+  type AccountMode,
+} from "@/components/profile/AccountModal";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 
@@ -18,10 +23,25 @@ function AuthFrame({ children }: { children: ReactNode }) {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { status, profile, needsOnboarding, completeOnboarding, retry } = useAuth();
+  const {
+    status,
+    profile,
+    needsOnboarding,
+    completeOnboarding,
+    retry,
+    isLocal,
+  } = useAuth();
+  const router = useRouter();
   const [handle, setHandle] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<AccountMode>("signin");
+
+  const openSignIn = (): void => {
+    setAuthMode("signin");
+    setAuthModalOpen(true);
+  };
 
   if (status === "loading") {
     return (
@@ -71,6 +91,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
       try {
         await completeOnboarding(normalized);
+        router.replace("/");
       } catch (error) {
         setFormError(
           error instanceof Error ? error.message : "Could not save that handle.",
@@ -84,17 +105,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <AuthFrame>
         <p className="eyebrow">New collector</p>
         <h1 className="mt-3 font-serif text-[2.6rem] leading-[0.98] tracking-[-0.02em] text-ink">
-          Choose your collector handle.
+          Choose a username.
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-muted">
-          No email or phone needed. This guest pass lives in this browser —
-          clearing site data erases your collection unless you link an account
-          later.
+          Please enter a username to start.
         </p>
 
         <form onSubmit={(event) => { void handleSubmit(event); }} className="mt-6">
           <label htmlFor="onboarding-handle" className="text-xs font-medium text-ink">
-            Handle
+            Username
           </label>
           <div className="mt-1.5 flex items-center rounded-lg border border-line px-3">
             <span className="text-sm text-muted">@</span>
@@ -126,9 +145,26 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ) : null}
 
           <Button type="submit" size="lg" className="mt-5 w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Opening…" : "Enter the museum"}
+            {isSubmitting ? "Opening…" : "Start collecting"}
           </Button>
         </form>
+
+        {!isLocal ? (
+          <button
+            type="button"
+            onClick={openSignIn}
+            className="mt-4 w-full rounded-full py-2 text-xs font-medium text-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
+          >
+            Already have an account? Sign in
+          </button>
+        ) : null}
+
+        <AccountModal
+          open={authModalOpen}
+          mode={authMode}
+          onClose={() => setAuthModalOpen(false)}
+          onModeChange={setAuthMode}
+        />
       </AuthFrame>
     );
   }

@@ -8,19 +8,21 @@
 
 **Phases 1–4 are implemented.**
 
-- `npm run dev` now boots the real app flow: Supabase anonymous sign-in → chosen collector handle → live profile, empty collection, catalog, friends, trades, wishlist, and daily pack state from Postgres.
-- Without Supabase env vars, `npm run dev` opens the same new-collector flow in local guest mode: handle onboarding, empty collection, local daily packs, wishlist, wall, and recycle stored in this browser. With env vars and migrations applied, Supabase anonymous auth and Postgres take over automatically.
-- API-backed actions are wired end to end: Field Capture crop/compress/identify + Local Discovery, daily packs, duplicate recycling, adding friends by username/code/QR, Trade Builder, accepting/declining/withdrawing trades, Report/Block, and client-side PNG export.
-- Card back typography was rebalanced: heavier title/artist/date block, slightly larger description and provenance.
+- `npm run dev` boots the real app flow: Supabase anonymous sign-in → username onboarding → short spotlight tour → free Daily Archive pack → live profile, collection, catalog, Pack Shop, friends, trades, and wishlist.
+- First-time collectors land on Home, are guided to open their first Daily Archive pack, inspect a card in 3D, and visit Binder, Capture, Social, and Profile. The tour is stored per collector.
+- Without Supabase env vars, `npm run dev` opens the same new-collector flow in local guest mode with local daily packs, focused shop packs, wishlist, wall, and recycle stored in this browser. With env vars and migrations applied, Supabase takes over automatically.
+- API-backed actions are wired end to end: account linking/sign-in, Field Capture crop/compress/identify + Local Discovery, daily and focused shop packs, duplicate recycling, Gallery Wall pinning, adding friends by username/code/QR, Trade Builder, accepting/declining/withdrawing trades, Report/Block, and client-side PNG export.
+- Cards open in a draggable 3D record view with face-aware holographic/gilded lighting; Binder sorts owned-first; the Camera opens with a per-collector courtesy warning.
 
 ## Included
 
 - Next.js 16 App Router, TypeScript, Tailwind CSS v4, `framer-motion`, `lucide-react`, `zod`, `server-only`
 - Minimal Editorial Gallery design: hairline panels, neutral light/Evening Vault dark themes, no top header, bottom tab bar with Capture in the center
-- Pure presentational `TradingCard`: tap/swipe/keyboard 3D flip in four server-rolled finishes
-- Live Home lobby, Binder/Collections, Capture, Social, and Profile screens; one-time museum etiquette reminder and always-visible Capture warnings
-- **Database:** 7 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, anonymous onboarding, Storage bucket policy, and a 49-work global Met CC0 seed
-- **Capture + economy:** Canvas crop/resize/compression with EXIF stripping, in-memory haversine verification, Gemini 2.5 Flash structured identification, capture rate limiting, edition numbering, daily packs, duplicate recycling
+- `TradingCard` in four server-rolled finishes, plus an inspectable 3D card record with drag/tap/keyboard rotation, dynamic glare, foil shimmer, and readable card backs
+- Live Home, Binder/Collections, Capture, Social, Profile, and separate `/shop` Pack Shop screens; per-collector first-open camera courtesy warning
+- **Accounts:** anonymous guest pass → link a password for your username (Supabase Auth) → sign in with username + password on any device, no email required; optional sign-in from onboarding
+- **Database:** 8 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, atomic focused-pack purchase RPC, anonymous onboarding, Storage bucket policy, and a 49-work global Met CC0 seed
+- **Capture + economy:** Canvas crop/resize/compression with EXIF stripping, in-memory haversine verification, Gemini 2.5 Flash structured identification, capture rate limiting, edition numbering, free daily packs, 5 category-themed focused packs for 8 Museum Tickets each (collection-only pools, 3× wishlist weighting), duplicate recycling
 - **Social + sharing:** friend requests, QR generation/scanning, Trade Builder, atomic accept/decline, reports, blocks, and single-face PNG export
 
 ## Getting started
@@ -67,7 +69,7 @@ Never prefix secrets with `NEXT_PUBLIC_`. Server-only values are read in `src/se
    npx supabase db push
    ```
 
-   Migrations create: `profiles` (with onboarding), `artworks`, `user_cards`, `collections`, `collection_artworks`, `wishlists`, `friendships`, `trades`, `trade_items`, `reports`, `capture_attempts`; profile bootstrap and guards; RLS and minimal grants; `set_username`, `match_artworks`, `execute_trade`, `mint_user_card`, `claim_daily_pack`, `consume_capture_attempt`, `recycle_user_card`, `create_trade`, `block_user`, `send_friend_request`; and the `capture-photos` Storage bucket/policies.
+   Migrations create: `profiles` (with onboarding), `artworks`, `user_cards`, `collections`, `collection_artworks`, `wishlists`, `friendships`, `trades`, `trade_items`, `reports`, `capture_attempts`; profile bootstrap and guards; RLS and minimal grants; `set_username`, `match_artworks`, `execute_trade`, `mint_user_card`, `claim_daily_pack`, `consume_capture_attempt`, `recycle_user_card`, `create_trade`, `block_user`, `send_friend_request`, `purchase_focus_pack`; and the `capture-photos` Storage bucket/policies.
 
 3. Seed public-domain art (validated by dry run at 49 CC0 works):
 
@@ -87,7 +89,9 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
 | --- | --- |
 | `POST /api/capture/identify` | Multipart JPEG/WebP + optional `lat`/`lng`; Vision safety + identification, `pg_trgm` match, in-memory GPS check, Storage upload, mint. `mode=local_discovery` mints a manual Local Discovery. |
 | `POST /api/packs/open` | Free daily Archive pack of 3 random CC0 works with cooldown claim. |
+| `POST /api/packs/buy` | Buy a focused collection pack for 8 Museum Tickets; collection-only pool with 3× wishlist weighting, atomic ticket spend + mint. |
 | `POST /api/cards/:id/recycle` | Recycle a duplicate copy into Museum Tickets. |
+| `POST /api/account/link` | Authenticated anonymous guest sets a password for their username; preserves the same user id and collection. |
 | `POST /api/friends` | Friend request by username or friend code (auto-accepts reverse pending). |
 | `POST /api/trades` | Create a pending 1-for-1 to 3-for-3 trade. |
 | `POST /api/trades/:id/accept` | Atomic `execute_trade` acceptance by the receiver. |
@@ -102,11 +106,11 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
 ```text
 ├── scripts/
 │   └── seed-met.ts             # Global CC0 Met seed (--dry-run supported)
-├── supabase/migrations/        # 6 ordered SQL migrations
+├── supabase/migrations/        # 8 ordered SQL migrations
 └── src/
     ├── app/
-    │   ├── (tabs)/             # layout + Home, Binder, Capture, Social, Profile
-    │   ├── api/                # capture, packs, cards, friends, trades, reports, blocks
+    │   ├── (tabs)/             # layout + Home, Binder, Capture, Social, Profile, Shop
+    │   ├── api/                # capture, packs, cards, account, friends, trades, reports, blocks
     │   ├── globals.css
     │   ├── layout.tsx
     │   ├── manifest.ts
@@ -115,10 +119,12 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
     │   ├── ui/                 # Button, Modal, Avatar, SegmentedControl, PageIntro, Toasts
     │   ├── card/               # TradingCard, CardBack, FinishOverlay, CardDetailModal
     │   ├── home/               # daily pack, featured card, recent cards, wishlist radar
+    │   ├── shop/               # PackShopScreen, 3D ShopBoosterPack + themes
+    │   ├── intro/              # IntroTour spotlight tour
     │   ├── binder/             # BinderScreen, CollectionProgress, CollectionShowcase, CardGrid
     │   ├── capture/            # CaptureScreen, CropCanvas, LocalDiscoveryForm, MintingRevealModal, EtiquetteModal
     │   ├── social/             # SocialScreen, TradeBuilderModal, TradeRequestCard, ReportModal, FriendQrModal, FriendsPanel, WishlistMatches, GalleryWall
-    │   ├── profile/            # ProfileScreen, CosmeticsShelf, SettingsPanel
+    │   ├── profile/            # ProfileScreen, CosmeticsShelf, SettingsPanel, AccountModal
     │   ├── layout/             # BottomNav
     │   ├── providers/          # ThemeProvider, AuthProvider, AuthGate, GameProvider (live Supabase or local guest)
     │   └── pwa/                # ServiceWorkerRegistrar
@@ -128,13 +134,13 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
     │   ├── image/processCapture.ts
     │   ├── share/exportCardPng.ts
     │   ├── geo.ts, card-mapper.ts, api-client.ts, constants.ts, selectors.ts, utils.ts
+    │   ├── card.ts, card-inspect.ts, intro-tour.ts
     │   ├── local-catalog.ts, local-guest.ts (no-config guest mode)
     │   └── mock-data.ts (static cosmetic reward names)
-    │   └── card.ts
     ├── server/                 # every file starts with import "server-only"
     │   ├── errors.ts, auth.ts, finish.ts, rate-limit.ts, vision.ts
     │   ├── card-records.ts
-    │   ├── capture.service.ts, pack.service.ts, trade.service.ts
+    │   ├── account.service.ts, capture.service.ts, pack.service.ts, trade.service.ts
     │   ├── moderation.service.ts, friends.service.ts
     └── types/
         ├── database.ts
@@ -157,11 +163,12 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
 - Local Discovery records use `license_code = 'LOCAL'` and are never drawn in Archive packs (packs filter `license_code = 'CC0'`).
 - Capture photos upload to `capture-photos/<user-id>/<uuid>.(jpg|webp)`; bucket rules enforce JPEG/WebP and 5 MB. Client Canvas re-encoding strips EXIF/GPS before upload.
 - Duplicate recycling pays 2 / 3 / 6 / 12 tickets for Standard / Textured Canvas / Gilded Gold / Holographic Foil.
+- **Credentials:** the public schema stores **no email or password columns**, and Placard never asks for an email. A linked account uses the collector's unique username plus a password; Supabase Auth receives a private, non-deliverable `<username>@login.placard.app` login identifier internally and stores only a bcrypt password hash (`encrypted_password`), never the plaintext password, which is never returned to the app. `POST /api/account/link` never logs request bodies, logs only error codes, and returns `Cache-Control: no-store`. The browser stores only Supabase's session cookies (never the password), and form fields stay in memory. On sign-in, the browser talks directly to Supabase Auth over HTTPS.
 
 ## Roadmap
 
 - **Phases 1–4 (done):** foundation, data layer, capture + economy + packs, and social/moderation/export features.
-- **Runtime:** live Supabase anonymous session and onboarding when configured; local guest mode with the same onboarding and persisted starter catalog when not configured.
+- **Runtime:** live Supabase anonymous session, spotlight tour, 3D card viewer, focused Pack Shop, account linking, and per-collector camera warning when configured; local guest mode with the same onboarding, tour, and shop packs when not configured.
 
 ## License
 

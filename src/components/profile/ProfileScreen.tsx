@@ -4,6 +4,7 @@ import { Share2 } from "lucide-react";
 
 import { CosmeticsShelf } from "@/components/profile/CosmeticsShelf";
 import { SettingsPanel } from "@/components/profile/SettingsPanel";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { useGame } from "@/components/providers/GameProvider";
 import { GalleryWall } from "@/components/social/GalleryWall";
 import { Button } from "@/components/ui/Button";
@@ -25,8 +26,10 @@ export function ProfileScreen() {
     collections,
     wishlistArtworkIds,
     togglePinToWall,
+    openCard,
     showToast,
   } = useGame();
+  const { isAnonymous } = useAuth();
 
   const ownedByArtwork = getPrimaryOwnedCards(cards);
   const ownedArtworkIds = new Set(ownedByArtwork.keys());
@@ -93,8 +96,8 @@ export function ProfileScreen() {
               <span className="font-mono tracking-[0.06em] text-ink/80">
                 {profile.friendCode}
               </span>{" "}
-              · Collector since {formatJoinedMonth(profile.joinedAt)} · Guest
-              pass
+              · Collector since {formatJoinedMonth(profile.joinedAt)} ·{" "}
+              {isAnonymous ? "Guest pass" : "Linked account"}
             </p>
           </div>
         </div>
@@ -124,7 +127,13 @@ export function ProfileScreen() {
         ))}
       </dl>
 
-      <GalleryWall slots={pinnedSlots} onUnpin={togglePinToWall} />
+      <GalleryWall
+        slots={pinnedSlots}
+        ownedCards={cards}
+        onPin={togglePinToWall}
+        onUnpin={togglePinToWall}
+        onOpenCard={openCard}
+      />
 
       <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
         <CosmeticsShelf

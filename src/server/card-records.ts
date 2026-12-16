@@ -16,7 +16,7 @@ export type ProfileIdentity = Pick<
   "id" | "username"
 >;
 
-const MintedCardSchema = z.object({
+export const MintedCardSchema = z.object({
   id: z.string().uuid(),
   artwork_id: z.string().uuid(),
   owner_id: z.string().uuid(),

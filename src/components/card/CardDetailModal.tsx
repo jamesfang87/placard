@@ -5,11 +5,19 @@ import {
   ArrowLeftRight,
   Ban,
   Flag,
+  Rotate3D,
+  RotateCcw,
   Share2,
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { TradingCard } from "@/components/card/TradingCard";
@@ -19,11 +27,26 @@ import { ReportModal } from "@/components/social/ReportModal";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { postJson } from "@/lib/api-client";
 import { getCaptureTypeLabel, getEditionLabel } from "@/lib/card";
+import {
+  clampCardAngle,
+  getCardStageShadow,
+  isBackFaceVisible,
+  nearestCardFaceAngle,
+} from "@/lib/card-inspect";
 import { FINISH_META, RECYCLE_TICKET_PAYOUTS } from "@/lib/constants";
 import { exportCardAsPng } from "@/lib/share/exportCardPng";
 import { cn, formatSlotNumber } from "@/lib/utils";
 import type { BlockResponse } from "@/types/api";
 import type { CardWithArtwork } from "@/types/game";
+
+const INITIAL_ROTATE_X = 5;
+const INITIAL_ROTATE_Y = -14;
+const DRAG_MOVE_THRESHOLD_PX = 5;
+const DRAG_YAW_PER_PX = 0.7;
+const DRAG_PITCH_PER_PX = 0.42;
+const KEYBOARD_YAW_STEP = 10;
+const KEYBOARD_PITCH_STEP = 6;
+const MAX_PITCH_DEGREES = 55;
 
 function StateSwitch({ active }: { active: boolean }) {
   return (
@@ -97,11 +120,23 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
     recycleCard,
     showToast,
   } = useGame();
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [rotation, setRotation] = useState({
+    x: INITIAL_ROTATE_X,
+    y: INITIAL_ROTATE_Y,
+  });
+  const [isDragging, setIsDragging] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [isBlocking, setIsBlocking] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+    moved: boolean;
+  } | null>(null);
 
   const { artwork } = card;
   const isOwned = card.ownerId === userId;
@@ -112,6 +147,159 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
   const canRecycle = isOwned && duplicateCount > 1;
   const FinishIcon = FINISH_ICONS[card.finish];
   const finishMeta = FINISH_META[card.finish];
+  const isFlipped = isBackFaceVisible(rotation.y);
+  const stageShadow = getCardStageShadow(rotation.x, rotation.y);
+
+  const resetToFace = (back: boolean): void => {
+    setRotation((current) => ({
+      x: 0,
+      y: nearestCardFaceAngle(current.y, back ? 180 : 0),
+    }));
+  };
+
+  const flipCard = (): void => {
+    setRotation((current) => ({
+      x: 0,
+      y: nearestCardFaceAngle(
+        current.y,
+        isBackFaceVisible(current.y) ? 0 : 180,
+      ),
+    }));
+  };
+
+  const resetView = (): void => {
+    setRotation((current) => ({
+      x: 0,
+      y: nearestCardFaceAngle(current.y, 0),
+    }));
+  };
+
+  const handleStagePointerDown = (
+    event: PointerEvent<HTMLDivElement>,
+  ): void => {
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      baseX: rotation.x,
+      baseY: rotation.y,
+      moved: false,
+    };
+    setIsDragging(true);
+  };
+
+  const handleStagePointerMove = (
+    event: PointerEvent<HTMLDivElement>,
+  ): void => {
+    const drag = dragRef.current;
+
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+
+    if (
+      !drag.moved &&
+      Math.hypot(dx, dy) > DRAG_MOVE_THRESHOLD_PX
+    ) {
+      drag.moved = true;
+    }
+
+    if (!drag.moved) {
+      return;
+    }
+
+    setRotation({
+      x: clampCardAngle(
+        drag.baseX - dy * DRAG_PITCH_PER_PX,
+        -MAX_PITCH_DEGREES,
+        MAX_PITCH_DEGREES,
+      ),
+      y: drag.baseY + dx * DRAG_YAW_PER_PX,
+    });
+  };
+
+  const finishStageDrag = (
+    event: PointerEvent<HTMLDivElement>,
+    cancelled: boolean,
+  ): void => {
+    const drag = dragRef.current;
+
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    dragRef.current = null;
+    setIsDragging(false);
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (!cancelled && !drag.moved) {
+      flipCard();
+    }
+  };
+
+  const handleStageKeyDown = (
+    event: KeyboardEvent<HTMLDivElement>,
+  ): void => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      flipCard();
+      return;
+    }
+
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setRotation((current) => ({
+        ...current,
+        y: current.y - KEYBOARD_YAW_STEP,
+      }));
+      return;
+    }
+
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setRotation((current) => ({
+        ...current,
+        y: current.y + KEYBOARD_YAW_STEP,
+      }));
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setRotation((current) => ({
+        ...current,
+        x: clampCardAngle(
+          current.x + KEYBOARD_PITCH_STEP,
+          -MAX_PITCH_DEGREES,
+          MAX_PITCH_DEGREES,
+        ),
+      }));
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setRotation((current) => ({
+        ...current,
+        x: clampCardAngle(
+          current.x - KEYBOARD_PITCH_STEP,
+          -MAX_PITCH_DEGREES,
+          MAX_PITCH_DEGREES,
+        ),
+      }));
+    }
+  };
 
   const handleExportPng = async (): Promise<void> => {
     if (!cardRef.current || isExporting) {
@@ -182,19 +370,47 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
       </div>
 
       <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,350px)_minmax(0,1fr)] lg:gap-12 lg:p-10 lg:pt-5">
-        <div className="mx-auto w-full max-w-[320px] lg:max-w-none">
-          <div ref={cardRef}>
-            <TradingCard
-              card={card}
-              flipped={isFlipped}
-              onFlipChange={setIsFlipped}
+        <div className="mx-auto w-full max-w-[340px] lg:max-w-none">
+          <div
+            role="group"
+            aria-roledescription="3D card preview"
+            aria-label={`${artwork.title}. Drag or use arrow keys to rotate, press Enter or Space to flip, and tap to flip.`}
+            tabIndex={0}
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={(event) => finishStageDrag(event, false)}
+            onPointerCancel={(event) => finishStageDrag(event, true)}
+            onKeyDown={handleStageKeyDown}
+            className={cn(
+              "card-inspector relative mx-auto w-full touch-none select-none rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg",
+              isDragging ? "cursor-grabbing" : "cursor-grab",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="card-inspector__shadow"
+              style={{
+                opacity: stageShadow.opacity,
+                transform: `translate3d(${stageShadow.x.toFixed(2)}px, 0, 0) scaleX(${stageShadow.scale.toFixed(3)})`,
+              }}
             />
+            <div ref={cardRef} className="relative z-10">
+              <TradingCard
+                card={card}
+                interactive={false}
+                inspection={{
+                  rotateX: rotation.x,
+                  rotateY: rotation.y,
+                  dragging: isDragging,
+                }}
+              />
+            </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-center gap-6">
+          <div className="mt-4 flex items-center justify-center gap-6">
             <button
               type="button"
-              onClick={() => setIsFlipped(false)}
+              onClick={() => resetToFace(false)}
               aria-pressed={!isFlipped}
               className={cn(
                 "pb-1 text-xs font-medium transition-colors",
@@ -207,7 +423,7 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
             </button>
             <button
               type="button"
-              onClick={() => setIsFlipped(true)}
+              onClick={() => resetToFace(true)}
               aria-pressed={isFlipped}
               className={cn(
                 "pb-1 text-xs font-medium transition-colors",
@@ -217,6 +433,22 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
               )}
             >
               Curator&apos;s Placard
+            </button>
+          </div>
+
+          <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <Rotate3D size={12} strokeWidth={1.7} aria-hidden="true" />
+              Drag to rotate · tap to flip
+            </span>
+            <button
+              type="button"
+              onClick={resetView}
+              aria-label="Reset card view"
+              title="Reset view"
+              className="inline-flex size-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+            >
+              <RotateCcw size={11} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -235,6 +467,10 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
           <p className="mt-2.5 text-sm text-muted">
             {artwork.artist} <span className="mx-0.5">·</span>{" "}
             {artwork.dateLabel}
+          </p>
+          <p className="mt-1.5 break-words text-xs leading-relaxed text-muted">
+            {artwork.medium} <span className="mx-0.5">·</span>{" "}
+            {artwork.movement}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
@@ -270,7 +506,6 @@ function CardDetailContent({ card }: { card: CardWithArtwork }) {
           ) : null}
 
           <div className="mt-5 divide-y divide-line border-y border-line">
-
             {isOwned ? (
               <>
                 <CardActionRow
@@ -385,7 +620,7 @@ export function CardDetailModal() {
       {activeCard ? (
         <motion.div
           key="card-detail"
-          className="fixed inset-0 z-[70] overflow-y-auto"
+          className="fixed inset-0 z-[80] overflow-y-auto"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

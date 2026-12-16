@@ -18,12 +18,12 @@ import { mapArtworkRowToArtwork, mapUserCardRowToCard } from "@/lib/card-mapper"
 import {
   MAX_TRADE_ITEMS,
   MAX_WALL_SLOTS,
-  MIN_WALL_SLOTS,
   PACK_COOLDOWN_MS,
   RECYCLE_TICKET_PAYOUTS,
   TOAST_DURATION_MS,
 } from "@/lib/constants";
 import {
+  buyLocalShopPack,
   getLocalCards,
   getLocalCollections,
   localProfileToRow,
@@ -38,6 +38,7 @@ import { localCatalogArtworks } from "@/lib/local-catalog";
 import { createClient } from "@/lib/supabase/client";
 import { formatCardDate, formatSlotNumber } from "@/lib/utils";
 import type {
+  BuyShopPackResponse,
   OpenPackResponse,
   RecycleCardResponse,
 } from "@/types/api";
@@ -47,6 +48,7 @@ import type {
   CardWithArtwork,
   Collection,
   Friend,
+  PackSource,
   Profile,
   ToastMessage,
   ToastTone,
@@ -74,12 +76,14 @@ interface GameContextValue {
   activeCard: CardWithArtwork | null;
   isPackOpen: boolean;
   packCards: CardWithArtwork[];
+  packSource: PackSource;
   nextPackAt: number | null;
   toast: ToastMessage | null;
   refresh: () => Promise<void>;
   openCard: (cardId: string) => void;
   closeCard: () => void;
   openPack: () => void;
+  buyShopPack: (packId: string) => Promise<void>;
   closePack: () => void;
   toggleForTrade: (cardId: string) => void;
   toggleWishlist: (artworkId: string) => void;
@@ -126,6 +130,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [isPackOpen, setIsPackOpen] = useState(false);
   const [packCards, setPackCards] = useState<CardWithArtwork[]>([]);
+  const [packSource, setPackSource] = useState<PackSource>({
+    kind: "daily",
+    name: "The Daily Archive",
+  });
   const [nextPackAt, setNextPackAt] = useState<number | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -500,6 +508,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const map = new Map<string, CardWithArtwork>();
     for (const card of [
       ...cards,
+      ...packCards,
       ...recentCards,
       ...wishlistMatches.map((match) => match.card),
       ...trades.flatMap((view) => [view.theirCard, view.yourCard]),
@@ -507,7 +516,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       map.set(card.id, card);
     }
     return map;
-  }, [cards, recentCards, trades, wishlistMatches]);
+  }, [cards, packCards, recentCards, trades, wishlistMatches]);
 
   const activeCard = activeCardId
     ? allKnownCards.get(activeCardId) ?? null
@@ -541,6 +550,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           ? openLocalPack()
           : await postJson<OpenPackResponse>("/api/packs/open", {});
         setPackCards(result.cards);
+        setPackSource({ kind: "daily", name: "The Daily Archive" });
         setIsPackOpen(true);
         setNextPackAt(new Date(result.next_available_at).getTime());
         setCards((current) => [...result.cards, ...current]);
@@ -557,6 +567,38 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, [isLocal, showToast]);
+
+  const buyShopPack = useCallback(
+    async (packId: string): Promise<void> => {
+      if (packBusyRef.current) {
+        return;
+      }
+
+      packBusyRef.current = true;
+
+      try {
+        const result: BuyShopPackResponse = isLocal
+          ? buyLocalShopPack(packId)
+          : await postJson<BuyShopPackResponse>("/api/packs/buy", { packId });
+        setPackCards(result.cards);
+        setPackSource({ kind: "shop", name: result.pack.name });
+        setIsPackOpen(true);
+        setTickets(result.museum_tickets);
+        setCards((current) => [...result.cards, ...current]);
+        setRecentCards((current) =>
+          [...result.cards, ...current].slice(0, RECENT_CARD_LIMIT),
+        );
+      } catch (error) {
+        showToast(
+          getMessage(error, "Could not buy that pack. Try again."),
+          "error",
+        );
+      } finally {
+        packBusyRef.current = false;
+      }
+    },
+    [isLocal, showToast],
+  );
 
   const closePack = useCallback((): void => {
     setIsPackOpen(false);
@@ -666,18 +708,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       let nextSlot: number | null = card.gallerySlot;
 
       if (card.gallerySlot !== null) {
-        const pinnedCount = cards.filter(
-          (candidate) => candidate.gallerySlot !== null,
-        ).length;
-
-        if (pinnedCount <= MIN_WALL_SLOTS) {
-          showToast(
-            `Your wall keeps at least ${MIN_WALL_SLOTS} works. Pin another card before removing this one.`,
-            "error",
-          );
-          return;
-        }
-
         nextSlot = null;
       } else {
         const occupied = new Set(
@@ -784,7 +814,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [cards, isLocal, refresh, showToast],
   );
 
-  if (initialLoading) {
+  const isSwitchingProfile =
+    profile !== null && profile.id !== userId && loadError === null;
+
+  if (initialLoading || isSwitchingProfile) {
     return (
       <main className="flex min-h-dvh items-center justify-center px-5">
         <div>
@@ -797,7 +830,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  if (loadError || !profile) {
+  if (loadError || !profile || profile.id !== userId) {
     return (
       <main className="flex min-h-dvh items-center justify-center px-5">
         <div className="w-full max-w-md">
@@ -834,12 +867,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         activeCard,
         isPackOpen,
         packCards,
+        packSource,
         nextPackAt,
         toast,
         refresh,
         openCard,
         closeCard,
         openPack,
+        buyShopPack,
         closePack,
         toggleForTrade,
         toggleWishlist,

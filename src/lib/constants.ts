@@ -1,8 +1,4 @@
-import type {
-  FinishMeta,
-  FinishType,
-  ThemedPackDefinition,
-} from "@/types/game";
+import type { FinishMeta, FinishType } from "@/types/game";
 
 export const APP_NAME = "Placard";
 export const APP_TAGLINE = "The museum, collected.";
@@ -17,6 +13,7 @@ export const THEME_COLORS = {
 export const STORAGE_KEYS = {
   theme: "placard.theme",
   etiquette: "placard.etiquette-acknowledged",
+  binderSort: "placard.binder-sort",
 } as const;
 
 export const FINISH_WEIGHTS: Record<FinishType, number> = {
@@ -61,6 +58,8 @@ export const FINISH_META: Record<FinishType, FinishMeta> = {
 };
 
 export const PACK_SIZE = 3;
+export const SHOP_PACK_COST = 8;
+export const SHOP_WISHLIST_WEIGHT = 3;
 export const PACK_COOLDOWN_HOURS = 24;
 export const MS_PER_SECOND = 1000;
 export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
@@ -125,52 +124,3 @@ export const CONTACT_EMAIL =
 export const REPO_URL =
   process.env.NEXT_PUBLIC_REPO_URL ?? "https://github.com/placard-game/placard";
 export const ISSUES_URL = `${REPO_URL}/issues`;
-
-export const THEMED_PACK_PRICES = {
-  impressionistLight: 6,
-  nightfall: 8,
-  mythAndMortals: 10,
-} as const;
-
-export const THEMED_PACKS: ThemedPackDefinition[] = [
-  {
-    id: "impressionist-light",
-    name: "Impressionist Light",
-    eyebrow: "Themed pack",
-    tagline: "River air, soft weather, and a Sunday on the water.",
-    ticketCost: THEMED_PACK_PRICES.impressionistLight,
-    coverArtworkId: "by-the-seashore",
-    artworkIds: [
-      "boating",
-      "by-the-seashore",
-      "two-young-girls-at-the-piano",
-      "woman-seated-beside-a-vase-of-flowers",
-    ],
-  },
-  {
-    id: "nightfall",
-    name: "Nightfall",
-    eyebrow: "Themed pack",
-    tagline: "Moonlit rooms, sleeping castles, and a poet's tomb.",
-    ticketCost: THEMED_PACK_PRICES.nightfall,
-    coverArtworkId: "moonlight-strandgade-30",
-    artworkIds: [
-      "moonlight-strandgade-30",
-      "schloss-milkel-in-moonlight",
-      "virgils-tomb-by-moonlight",
-    ],
-  },
-  {
-    id: "myth-and-mortals",
-    name: "Myth & Mortals",
-    eyebrow: "Themed pack",
-    tagline: "Golden apples, quarrelling goddesses, and burning ships.",
-    ticketCost: THEMED_PACK_PRICES.mythAndMortals,
-    coverArtworkId: "the-judgment-of-paris",
-    artworkIds: [
-      "the-trojan-women",
-      "the-judgment-of-paris",
-      "the-toilette-of-venus",
-    ],
-  },
-];

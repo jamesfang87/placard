@@ -12,11 +12,19 @@ import {
 } from "react";
 
 import {
+  isValidUsername,
+  normalizeUsernameInput,
+  usernameToLoginEmail,
+} from "@/lib/account";
+import { postJson } from "@/lib/api-client";
+import { markIntroTourPending } from "@/lib/intro-tour";
+import {
   completeLocalOnboarding,
   localProfileToRow,
   readLocalGuest,
 } from "@/lib/local-guest";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import type { LinkAccountResponse } from "@/types/api";
 import type { Database } from "@/types/database";
 
 export type AuthStatus = "loading" | "error" | "ready";
@@ -27,8 +35,12 @@ interface AuthContextValue {
   user: User | null;
   profile: CollectorProfileRow | null;
   isLocal: boolean;
+  isAnonymous: boolean;
   needsOnboarding: boolean;
   completeOnboarding: (username: string) => Promise<void>;
+  linkAccount: (password: string) => Promise<void>;
+  signIn: (username: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   retry: () => void;
 }
@@ -44,6 +56,41 @@ function describeAuthError(error: unknown): string {
   }
 
   return error instanceof Error ? error.message : fallback;
+}
+
+async function loadProfileRow(userId: string): Promise<CollectorProfileRow> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not load your collector profile.");
+  }
+
+  return data;
+}
+
+function describeSignInError(error: {
+  code?: string;
+  status?: number;
+  message: string;
+}): string {
+  if (error.code === "invalid_credentials") {
+    return "Incorrect username or password.";
+  }
+
+  if (error.code === "email_not_confirmed") {
+    return "Confirm your email before signing in.";
+  }
+
+  if (error.status === 429 || error.code === "over_request_rate_limit") {
+    return "Too many attempts. Wait a moment and try again.";
+  }
+
+  return error.message || "Could not sign in. Try again.";
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -92,19 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error("Supabase did not return a user session.");
         }
 
-        const { data: loadedProfile, error: profileError } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .maybeSingle();
-
-        if (profileError) {
-          throw profileError;
-        }
-
-        if (!loadedProfile) {
-          throw new Error("Collector profile was not created for this guest pass.");
-        }
+        const loadedProfile = await loadProfileRow(session.user.id);
 
         if (cancelled) {
           return;
@@ -145,17 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
-
-    if (error || !data) {
-      throw new Error(error?.message ?? "Could not refresh your profile.");
-    }
-
+    const data = await loadProfileRow(user.id);
     setProfile(data);
   }, [isLocal, user]);
 
@@ -165,8 +190,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!/^[a-z0-9_.]{3,24}$/.test(username)) {
           throw new Error("Use 3–24 lowercase letters, numbers, dots, or underscores.");
         }
-        setProfile(completeLocalOnboarding(username));
+        const nextProfile = completeLocalOnboarding(username);
+        markIntroTourPending(nextProfile.id);
+        setProfile(nextProfile);
         return;
+      }
+
+      if (!user) {
+        throw new Error("Your guest session expired. Refresh and try again.");
       }
 
       const supabase = createClient();
@@ -187,15 +218,102 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Could not save that handle. Try again.");
       }
 
+      markIntroTourPending(user.id);
       await refreshProfile();
     },
-    [isLocal, refreshProfile],
+    [isLocal, refreshProfile, user],
   );
+
+  const linkAccount = useCallback(
+    async (password: string): Promise<void> => {
+      if (isLocal) {
+        throw new Error("Connect a Supabase project to link an account.");
+      }
+
+      if (!user) {
+        throw new Error("Your guest session expired. Refresh the page and try again.");
+      }
+
+      const linked = await postJson<LinkAccountResponse>("/api/account/link", {
+        password,
+      });
+
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: usernameToLoginEmail(linked.username),
+        password,
+      });
+
+      if (error || !data.user) {
+        throw new Error(
+          "Your account was linked, but automatic sign-in failed. Sign in with your username and password.",
+        );
+      }
+
+      const linkedProfile = await loadProfileRow(data.user.id);
+      setUser(data.user);
+      setProfile(linkedProfile);
+      setStatus("ready");
+    },
+    [isLocal, user],
+  );
+
+  const signIn = useCallback(
+    async (rawUsername: string, password: string): Promise<void> => {
+      if (isLocal) {
+        throw new Error("Connect a Supabase project to sign in.");
+      }
+
+      const username = normalizeUsernameInput(rawUsername);
+
+      if (!isValidUsername(username)) {
+        throw new Error("Use 3–24 lowercase letters, numbers, dots, or underscores.");
+      }
+
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: usernameToLoginEmail(username),
+        password,
+      });
+
+      if (error || !data.user) {
+        throw new Error(
+          error ? describeSignInError(error) : "Could not sign in. Try again.",
+        );
+      }
+
+      const loadedProfile = await loadProfileRow(data.user.id);
+      setUser(data.user);
+      setProfile(loadedProfile);
+      setStatus("ready");
+    },
+    [isLocal],
+  );
+
+  const signOut = useCallback(async (): Promise<void> => {
+    if (isLocal) {
+      throw new Error("Connect a Supabase project to sign out.");
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    setUser(null);
+    setProfile(null);
+    setStatus("loading");
+    setAttempt((current) => current + 1);
+  }, [isLocal]);
 
   const retry = useCallback((): void => {
     setStatus("loading");
     setAttempt((current) => current + 1);
   }, []);
+
+  const isAnonymous = isLocal || Boolean(user?.is_anonymous);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -203,12 +321,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       isLocal,
+      isAnonymous,
       needsOnboarding: Boolean(profile && profile.onboarded_at === null),
       completeOnboarding,
+      linkAccount,
+      signIn,
+      signOut,
       refreshProfile,
       retry,
     }),
-    [completeOnboarding, isLocal, profile, refreshProfile, retry, status, user],
+    [
+      completeOnboarding,
+      isAnonymous,
+      isLocal,
+      linkAccount,
+      profile,
+      refreshProfile,
+      retry,
+      signIn,
+      signOut,
+      status,
+      user,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

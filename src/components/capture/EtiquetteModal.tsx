@@ -11,14 +11,19 @@ interface EtiquetteModalProps {
 
 const ETIQUETTE_RULES = [
   {
+    title: "Follow museum rules",
+    description:
+      "If a sign or guard asks for phones away, pocket yours. Stay behind barriers and ropes.",
+  },
+  {
     title: "No flash, ever",
     description:
       "Flash can damage light-sensitive works and breaks the atmosphere for everyone around you.",
   },
   {
-    title: "Follow the room's rules",
+    title: "Be courteous to visitors",
     description:
-      "If a sign or guard asks for phones away, pocket yours. Stay behind barriers and ropes.",
+      "Don't block sightlines or photograph people. Wait for a quiet moment and step aside.",
   },
   {
     title: "Frame only the artwork",
@@ -37,12 +42,12 @@ export function EtiquetteModal({
       open={open}
       onClose={onDismiss}
       eyebrow="Before you capture"
-      title="A quiet word in the gallery."
+      title="A courteous camera."
     >
       <div className="px-6 pb-6 sm:px-7 sm:pb-7">
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Placard is played in real museums, so we keep one promise: look with
-          care, leave no trace.
+          Placard is played in real museums. Please look with care, follow the
+          rules, and leave no trace.
         </p>
 
         <ul className="mt-5 divide-y divide-line border-y border-line">
@@ -62,7 +67,7 @@ export function EtiquetteModal({
         </p>
 
         <Button size="lg" className="mt-5 w-full" onClick={onAcknowledge}>
-          I&apos;ll be mindful
+          I understand
         </Button>
         <button
           type="button"

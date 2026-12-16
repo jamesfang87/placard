@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { CardDetailModal } from "@/components/card/CardDetailModal";
 import { PackOpeningModal } from "@/components/home/PackOpeningModal";
+import { IntroTour } from "@/components/intro/IntroTour";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AuthGate } from "@/components/providers/AuthGate";
 import { GameProvider } from "@/components/providers/GameProvider";
@@ -22,6 +23,7 @@ export default function TabsLayout({ children }: { children: ReactNode }) {
         <BottomNav />
         <CardDetailModal />
         <PackOpeningModal />
+        <IntroTour />
         <Toasts />
       </GameProvider>
     </AuthGate>

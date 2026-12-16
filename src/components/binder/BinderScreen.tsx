@@ -17,6 +17,8 @@ import {
 } from "@/lib/selectors";
 import type { BinderTab, Collection } from "@/types/game";
 
+type BinderSort = "owned" | "title";
+
 const BINDER_TABS: SegmentOption<BinderTab>[] = [
   { value: "all", label: "All Cards" },
   { value: "museum", label: "Museums" },
@@ -34,9 +36,22 @@ export function BinderScreen() {
     collections,
   } = useGame();
   const [activeTab, setActiveTab] = useState<BinderTab>("all");
+  const [sortMode, setSortMode] = useState<BinderSort>("owned");
 
   const ownedByArtwork = getPrimaryOwnedCards(cards);
   const ownedArtworkIds = new Set(ownedByArtwork.keys());
+  const sortedArtworks = [...artworks].sort((a, b) => {
+    if (sortMode === "owned") {
+      const ownershipDifference =
+        Number(!ownedByArtwork.has(a.id)) - Number(!ownedByArtwork.has(b.id));
+
+      if (ownershipDifference !== 0) {
+        return ownershipDifference;
+      }
+    }
+
+    return a.title.localeCompare(b.title);
+  });
   const artworkById = new Map(artworks.map((artwork) => [artwork.id, artwork]));
   const completedCollections = collections.filter((collection) =>
     getCollectionProgress(collection, ownedArtworkIds).isComplete,
@@ -83,10 +98,24 @@ export function BinderScreen() {
 
       {activeTab === "all" ? (
         <section aria-label="All cards" className="space-y-5">
-          <p className="text-xs text-muted">
-            {ownedByArtwork.size} of {artworks.length} works collected ·{" "}
-            {cards.length} cards
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted">
+              {ownedByArtwork.size} of {artworks.length} works collected ·{" "}
+              {cards.length} cards
+            </p>
+            <label className="inline-flex items-center gap-2 text-xs text-muted">
+              <span>Sort</span>
+              <select
+                aria-label="Sort binder cards"
+                value={sortMode}
+                onChange={(event) => setSortMode(event.target.value as BinderSort)}
+                className="h-9 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <option value="owned">Owned first</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </label>
+          </div>
 
           {artworks.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-line-strong p-6 text-sm text-muted">
@@ -95,7 +124,7 @@ export function BinderScreen() {
             </p>
           ) : (
             <CardGrid
-              artworks={artworks}
+              artworks={sortedArtworks}
               ownedByArtwork={ownedByArtwork}
               wishlistArtworkIds={wishlistArtworkIds}
               onOpenDetails={openCard}
