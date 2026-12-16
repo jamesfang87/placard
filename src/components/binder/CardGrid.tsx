@@ -25,7 +25,7 @@ export const OwnedCardTile = memo(function OwnedCardTile({
       />
 
       {count > 1 ? (
-        <span className="pointer-events-none absolute -left-1.5 -top-1.5 z-30 rounded-full bg-ink px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-bg">
+        <span className="pointer-events-none absolute left-1 top-1 z-30 rounded-full bg-ink px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-bg shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
           ×{count}
         </span>
       ) : null}
@@ -33,7 +33,7 @@ export const OwnedCardTile = memo(function OwnedCardTile({
       <span
         aria-hidden="true"
         title="Open full record"
-        className="pointer-events-none absolute -right-1.5 -top-1.5 z-30 flex size-7 items-center justify-center rounded-full border border-line bg-bg text-muted"
+        className="pointer-events-none absolute right-1 top-1 z-30 flex size-7 items-center justify-center rounded-full border border-line bg-bg/95 text-muted shadow-[0_2px_6px_rgba(0,0,0,0.25)]"
       >
         <Maximize2 size={12} strokeWidth={1.8} aria-hidden="true" />
       </span>
