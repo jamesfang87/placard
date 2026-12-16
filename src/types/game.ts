@@ -1,4 +1,4 @@
-export type FinishType = "standard" | "textured" | "gilded" | "holo";
+export type FinishType = "standard" | "textured" | "gilded" | "holo" | "celestial";
 
 export type CaptureType = "field_capture" | "archive_draw";
 

@@ -18,7 +18,7 @@
 
 - Next.js 16 App Router, TypeScript, Tailwind CSS v4, `framer-motion`, `lucide-react`, `zod`, `server-only`
 - Minimal Editorial Gallery design: hairline panels, neutral light/Evening Vault dark themes, no top header, bottom tab bar with Capture in the center
-- `TradingCard` in four server-rolled finishes, plus an inspectable 3D card record with drag/tap/keyboard rotation, dynamic glare, foil shimmer, and readable card backs
+- `TradingCard` in five server-rolled finishes (Standard, Textured Canvas, Gilded Gold, Holographic Foil, and Mythic Celestial Filigree), plus an inspectable 3D card record with drag/tap/keyboard rotation, dynamic glare, foil shimmer, and readable card backs
 - Live Home, Binder/Collections, Capture, Social, Profile, and separate `/shop` Pack Shop screens; per-collector first-open camera courtesy warning
 - **Accounts:** anonymous guest pass → link a password for your username (Supabase Auth) → sign in with username + password on any device, no email required; optional sign-in from onboarding
 - **Database:** 8 Supabase migrations, strict RLS + column grants, `pg_trgm` matching, atomic trading/economy RPCs, atomic focused-pack purchase RPC, anonymous onboarding, Storage bucket policy, and a 79-work global Met CC0 seed
@@ -162,7 +162,7 @@ All routes authenticate first, validate with Zod, delegate to one `src/server/*.
 - `execute_trade` and every economy RPC are executable by `service_role` only; API routes authenticate the caller with the user-scoped server client first.
 - Local Discovery records use `license_code = 'LOCAL'` and are never drawn in Archive packs (packs filter `license_code = 'CC0'`).
 - Capture photos upload to `capture-photos/<user-id>/<uuid>.(jpg|webp)`; bucket rules enforce JPEG/WebP and 5 MB. Client Canvas re-encoding strips EXIF/GPS before upload.
-- Duplicate recycling pays 2 / 3 / 6 / 12 tickets for Standard / Textured Canvas / Gilded Gold / Holographic Foil.
+- Duplicate recycling pays 2 / 3 / 6 / 12 / 24 tickets for Standard / Textured Canvas / Gilded Gold / Holographic Foil / Celestial Filigree.
 - **Credentials:** the public schema stores **no email or password columns**, and Placard never asks for an email. A linked account uses the collector's unique username plus a password; Supabase Auth receives a private, non-deliverable `<username>@login.placard.app` login identifier internally and stores only a bcrypt password hash (`encrypted_password`), never the plaintext password, which is never returned to the app. `POST /api/account/link` never logs request bodies, logs only error codes, and returns `Cache-Control: no-store`. The browser stores only Supabase's session cookies (never the password), and form fields stay in memory. On sign-in, the browser talks directly to Supabase Auth over HTTPS.
 
 ## Roadmap

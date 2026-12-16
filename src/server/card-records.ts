@@ -23,7 +23,7 @@ export const MintedCardSchema = z.object({
   original_capturer_id: z.string().uuid(),
   capture_type: z.enum(["field_capture", "archive_draw"]),
   user_photo_url: z.string().nullable(),
-  finish: z.enum(["standard", "textured", "gilded", "holo"]),
+  finish: z.enum(["standard", "textured", "gilded", "holo", "celestial"]),
   edition_number: z.number().int().positive(),
   is_verified_visit: z.boolean(),
   captured_at: z.string(),

@@ -129,7 +129,7 @@ export type Database = {
           original_capturer_id: string;
           capture_type: "field_capture" | "archive_draw";
           user_photo_url: string | null;
-          finish: "standard" | "textured" | "gilded" | "holo";
+          finish: "standard" | "textured" | "gilded" | "holo" | "celestial";
           edition_number: number;
           is_verified_visit: boolean;
           captured_at: string;
@@ -143,7 +143,7 @@ export type Database = {
           original_capturer_id: string;
           capture_type: "field_capture" | "archive_draw";
           user_photo_url?: string | null;
-          finish: "standard" | "textured" | "gilded" | "holo";
+          finish: "standard" | "textured" | "gilded" | "holo" | "celestial";
           edition_number: number;
           is_verified_visit?: boolean;
           captured_at?: string;
@@ -157,7 +157,7 @@ export type Database = {
           original_capturer_id?: string;
           capture_type?: "field_capture" | "archive_draw";
           user_photo_url?: string | null;
-          finish?: "standard" | "textured" | "gilded" | "holo";
+          finish?: "standard" | "textured" | "gilded" | "holo" | "celestial";
           edition_number?: number;
           is_verified_visit?: boolean;
           captured_at?: string;

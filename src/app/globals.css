@@ -1642,3 +1642,384 @@ a,
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Celestial Filigree — Mythic finish
+--------------------------------------------------------------------------- */
+
+.trading-card[data-finish="celestial"] {
+  --card-bg: linear-gradient(
+    135deg,
+    #f8e2a2 0%,
+    #b8893e 12%,
+    #27345f 27%,
+    #10172f 47%,
+    #7c5a24 61%,
+    #f6dc92 76%,
+    #3a2c67 89%,
+    #f9e6ae 100%
+  );
+  --card-panel-bg: radial-gradient(
+    125% 95% at 50% 0%,
+    #22315b 0%,
+    #10172f 48%,
+    #070a17 100%
+  );
+  --card-rim-padding: 2.9cqw;
+  --card-panel-radius: calc(var(--card-radius) - 3cqw);
+  --card-panel-border: 1px solid rgba(248, 218, 145, 0.68);
+  --card-edge: rgba(255, 240, 196, 0.75);
+  --card-shadow:
+    0 2px 4px rgba(20, 14, 44, 0.42),
+    0 24px 48px -18px rgba(52, 30, 110, 0.68),
+    0 0 26px -10px rgba(244, 215, 132, 0.4);
+  --card-ink: #fbf2dd;
+  --card-muted: #cbb991;
+  --card-line: rgba(244, 219, 156, 0.28);
+  --card-line-strong: rgba(248, 224, 162, 0.58);
+  --card-accent: #f1cf83;
+  --card-wash: rgba(244, 219, 156, 0.08);
+  --card-panel-padding: 4.2cqw 4.6cqw 4cqw;
+}
+
+.trading-card[data-finish="celestial"] .tc-art {
+  border-color: rgba(248, 220, 150, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.25),
+    0 0 14px -4px rgba(255, 224, 150, 0.35);
+}
+
+.trading-card[data-finish="celestial"] .tc-front__header,
+.trading-card[data-finish="celestial"] .tc-front__caption,
+.trading-card[data-finish="celestial"] .tc-art__verified,
+.trading-card[data-finish="celestial"] .tc-back__header,
+.trading-card[data-finish="celestial"] .tc-back__titleblock,
+.trading-card[data-finish="celestial"] .tc-back__bottom {
+  position: relative;
+  z-index: 6;
+}
+
+.finish-overlay--celestial::after {
+  content: "";
+  position: absolute;
+  inset: 1.05cqw;
+  border: 1px solid rgba(248, 221, 150, 0.62);
+  border-radius: calc(var(--card-radius) - 1.15cqw);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 0 16px rgba(250, 216, 130, 0.18);
+}
+
+.finish-overlay--celestial {
+  background: linear-gradient(
+    128deg,
+    rgba(255, 214, 128, 0.24) 0%,
+    rgba(132, 224, 255, 0.18) 26%,
+    rgba(216, 156, 255, 0.22) 52%,
+    rgba(255, 232, 162, 0.24) 78%,
+    rgba(126, 228, 255, 0.18) 100%
+  );
+  background-size: 240% 240%;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  animation: celestial-aurora 11s ease-in-out infinite alternate;
+}
+
+.finish-overlay__aurora {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(
+      45% 42% at 22% 18%,
+      rgba(255, 214, 128, 0.34),
+      transparent 66%
+    ),
+    radial-gradient(
+      42% 40% at 82% 28%,
+      rgba(128, 224, 255, 0.28),
+      transparent 66%
+    ),
+    radial-gradient(
+      50% 46% at 50% 92%,
+      rgba(208, 148, 255, 0.26),
+      transparent 66%
+    );
+  mix-blend-mode: screen;
+  animation: celestial-drift 13s ease-in-out infinite alternate;
+}
+
+.finish-overlay__ornament {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(
+      circle at 0% 0%,
+      transparent 0 12%,
+      rgba(248, 221, 150, 0.62) 12.2% 12.7%,
+      transparent 13% 16.5%,
+      rgba(248, 221, 150, 0.4) 16.8% 17.2%,
+      transparent 17.5%
+    ),
+    radial-gradient(
+      circle at 100% 0%,
+      transparent 0 12%,
+      rgba(248, 221, 150, 0.62) 12.2% 12.7%,
+      transparent 13% 16.5%,
+      rgba(248, 221, 150, 0.4) 16.8% 17.2%,
+      transparent 17.5%
+    ),
+    radial-gradient(
+      circle at 0% 100%,
+      transparent 0 12%,
+      rgba(248, 221, 150, 0.62) 12.2% 12.7%,
+      transparent 13% 16.5%,
+      rgba(248, 221, 150, 0.4) 16.8% 17.2%,
+      transparent 17.5%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      transparent 0 12%,
+      rgba(248, 221, 150, 0.62) 12.2% 12.7%,
+      transparent 13% 16.5%,
+      rgba(248, 221, 150, 0.4) 16.8% 17.2%,
+      transparent 17.5%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(248, 221, 150, 0.5),
+      transparent 16%,
+      transparent 84%,
+      rgba(248, 221, 150, 0.5)
+    ),
+    linear-gradient(
+      90deg,
+      rgba(248, 221, 150, 0.5),
+      transparent 16%,
+      transparent 84%,
+      rgba(248, 221, 150, 0.5)
+    );
+  background-position:
+    left top,
+    right top,
+    left bottom,
+    right bottom,
+    left 1.5cqw top 1.5cqw,
+    left 1.5cqw bottom 1.5cqw;
+  background-repeat: no-repeat;
+  background-size:
+    auto,
+    auto,
+    auto,
+    auto,
+    100% 1px,
+    100% 1px;
+  mix-blend-mode: screen;
+  opacity: 0.88;
+}
+
+.finish-overlay--celestial .finish-overlay__foil {
+  inset: -20%;
+  background: repeating-linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 0 24px,
+    rgba(255, 236, 168, 0.34) 25px 26px,
+    rgba(255, 255, 255, 0.1) 28px 29px,
+    rgba(140, 225, 255, 0.24) 31px 32px,
+    rgba(255, 255, 255, 0) 34px 48px
+  );
+  mix-blend-mode: screen;
+  opacity: 0.36;
+}
+
+.finish-overlay--celestial .finish-overlay__sparkle {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.95) 0 1.1px, transparent 1.8px),
+    radial-gradient(circle at 50% 50%, rgba(255, 226, 140, 0.94) 0 1.2px, transparent 1.9px),
+    radial-gradient(circle at 50% 50%, rgba(165, 231, 255, 0.92) 0 1.1px, transparent 1.9px);
+  background-position:
+    0 0,
+    23px 17px,
+    41px 31px;
+  background-size:
+    43px 39px,
+    67px 55px,
+    83px 69px;
+  mix-blend-mode: screen;
+  opacity: 0.32;
+}
+
+.finish-overlay--celestial .finish-overlay__shine {
+  animation-duration: 5.5s;
+  opacity: 0.8;
+}
+
+.trading-card[data-finish="celestial"]:not(.is-inspecting) .finish-overlay__shine,
+.trading-card[data-finish="celestial"]:not(.is-inspecting) .finish-overlay__glare {
+  display: block;
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay--celestial {
+  background: none;
+  opacity: 1;
+  animation: none;
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay--celestial::before {
+  position: absolute;
+  inset: -35%;
+  z-index: 1;
+  background: linear-gradient(
+    116deg,
+    transparent 0%,
+    transparent 42%,
+    rgba(255, 211, 124, 0.5) 45%,
+    rgba(255, 243, 190, 0.56) 47.5%,
+    rgba(255, 255, 255, 0.62) 50%,
+    rgba(124, 226, 255, 0.48) 52.5%,
+    rgba(204, 146, 255, 0.46) 55%,
+    transparent 58%,
+    transparent 100%
+  );
+  opacity: 0.7;
+  mix-blend-mode: screen;
+  transform: translate3d(var(--face-glow-tx), var(--face-glow-ty), 0);
+  will-change: transform, opacity;
+  pointer-events: none;
+  content: "";
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__aurora {
+  inset: -35%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 210, 120, 0.42) 0%,
+    rgba(128, 224, 255, 0.26) 24%,
+    rgba(206, 146, 255, 0.22) 40%,
+    transparent 58%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.4 + var(--face-specular) * 0.35);
+  transform: translate3d(var(--face-glow-tx), var(--face-glow-ty), 0) scale(1.08);
+  animation: none;
+  will-change: transform, opacity;
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__ornament {
+  opacity: 0.78;
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__glare {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 246, 214, 0.88) 0%,
+    rgba(255, 214, 128, 0.38) 9%,
+    rgba(140, 224, 255, 0.2) 16%,
+    rgba(255, 240, 190, 0) 27%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.2 + var(--face-specular) * 0.48);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__shine {
+  background-image: linear-gradient(
+    116deg,
+    transparent 42%,
+    rgba(255, 214, 128, 0.5) 46.5%,
+    rgba(255, 246, 206, 0.9) 49.5%,
+    rgba(140, 228, 255, 0.5) 52.5%,
+    rgba(206, 148, 255, 0.4) 55%,
+    transparent 59%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.3 + var(--face-specular) * 0.42);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__foil {
+  inset: 0;
+  background: repeating-linear-gradient(
+    116deg,
+    rgba(255, 255, 255, 0) 0 18px,
+    rgba(255, 228, 152, 0.32) 19px 21px,
+    rgba(255, 255, 255, 0.12) 22px 23px,
+    rgba(126, 222, 255, 0.26) 24px 26px,
+    rgba(206, 150, 255, 0.24) 27px 29px,
+    rgba(255, 255, 255, 0) 30px 44px
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.14 + var(--face-specular) * 0.26);
+  -webkit-mask-image: linear-gradient(
+    116deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.95) 43%,
+    rgba(0, 0, 0, 0.78) 52%,
+    transparent 64%
+  );
+  mask-image: linear-gradient(
+    116deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.95) 43%,
+    rgba(0, 0, 0, 0.78) 52%,
+    transparent 64%
+  );
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .finish-overlay__sparkle {
+  opacity: calc(0.12 + var(--face-specular) * 0.42);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay--celestial::before {
+  opacity: 0.24;
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__aurora {
+  opacity: calc(0.12 + var(--face-specular) * 0.16);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__foil {
+  opacity: calc(0.04 + var(--face-specular) * 0.1);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__shine {
+  opacity: calc(0.06 + var(--face-specular) * 0.12);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__glare {
+  opacity: calc(0.03 + var(--face-specular) * 0.1);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__sparkle {
+  opacity: calc(0.03 + var(--face-specular) * 0.1);
+}
+
+.trading-card.is-inspecting[data-finish="celestial"] .trading-card__face--back .finish-overlay__shade {
+  opacity: 0.42;
+}
+
+@keyframes celestial-aurora {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes celestial-drift {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(2%, 1%, 0) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finish-overlay--celestial,
+  .finish-overlay__aurora {
+    animation: none;
+  }
+}

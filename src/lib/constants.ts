@@ -17,10 +17,11 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const FINISH_WEIGHTS: Record<FinishType, number> = {
-  standard: 0.7,
+  standard: 0.695,
   textured: 0.2,
   gilded: 0.08,
   holo: 0.02,
+  celestial: 0.005,
 };
 
 export const FINISH_ORDER: FinishType[] = [
@@ -28,6 +29,7 @@ export const FINISH_ORDER: FinishType[] = [
   "textured",
   "gilded",
   "holo",
+  "celestial",
 ];
 
 export const FINISH_META: Record<FinishType, FinishMeta> = {
@@ -54,6 +56,13 @@ export const FINISH_META: Record<FinishType, FinishMeta> = {
     rarityLabel: "Legendary",
     blurb: "Iridescent foil that shifts as the card turns.",
     weight: FINISH_WEIGHTS.holo,
+  },
+  celestial: {
+    label: "Celestial Filigree",
+    rarityLabel: "Mythic",
+    blurb:
+      "Midnight lacquer, gold filigree, and a drifting aurora foil. The rarest finish in the archive.",
+    weight: FINISH_WEIGHTS.celestial,
   },
 };
 
@@ -108,6 +117,7 @@ export const RECYCLE_TICKET_PAYOUTS: Record<FinishType, number> = {
   textured: 3,
   gilded: 6,
   holo: 12,
+  celestial: 24,
 };
 
 export const MIN_WALL_SLOTS = 3;

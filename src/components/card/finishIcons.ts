@@ -1,6 +1,7 @@
 import {
   Circle,
   Crown,
+  Gem,
   Layers,
   Sparkles,
   type LucideIcon,
@@ -13,4 +14,5 @@ export const FINISH_ICONS: Record<FinishType, LucideIcon> = {
   textured: Layers,
   gilded: Crown,
   holo: Sparkles,
+  celestial: Gem,
 };
