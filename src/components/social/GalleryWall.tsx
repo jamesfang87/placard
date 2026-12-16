@@ -58,6 +58,7 @@ export function GalleryWall({
             <div key={card.id} className="relative">
               <TradingCard
                 card={card}
+                variant="lite"
                 onActivate={() => onOpenCard(card.id)}
               />
               <button

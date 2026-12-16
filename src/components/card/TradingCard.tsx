@@ -65,6 +65,7 @@ function CardFrontContent({
           alt={`${artwork.title} by ${artwork.artist}`}
           fill
           draggable={false}
+          decoding="async"
           loading={isLite ? "lazy" : undefined}
           sizes={
             isLite
@@ -148,7 +149,6 @@ function LiteTradingCard({
               <CardFrontContent card={card} isLite />
             </div>
           </div>
-          <FinishOverlay finish={card.finish} />
         </div>
       </div>
     </div>

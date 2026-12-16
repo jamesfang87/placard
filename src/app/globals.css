@@ -2246,3 +2246,51 @@ a,
 .binder-tile {
   contain: layout style;
 }
+
+/* Lite cards skip blend-mode finish overlays; use a cheap static corner sheen. */
+
+.trading-card.is-lite {
+  position: relative;
+  contain: layout paint style;
+}
+
+.trading-card.is-lite .tc-art__image {
+  transition: none;
+}
+
+.trading-card.is-lite[data-finish="gilded"]::after,
+.trading-card.is-lite[data-finish="holo"]::after,
+.trading-card.is-lite[data-finish="celestial"]::after {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: var(--card-radius);
+  background: linear-gradient(
+    128deg,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  pointer-events: none;
+  content: "";
+}
+
+.trading-card.is-lite[data-finish="celestial"]::after {
+  background:
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0) 34%,
+      rgba(255, 246, 210, 0.22) 48%,
+      rgba(255, 255, 255, 0) 62%
+    ),
+    radial-gradient(
+      70% 50% at 85% 12%,
+      rgba(130, 222, 255, 0.24),
+      transparent 70%
+    );
+}
+
+.profile-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}

@@ -135,7 +135,7 @@ export function ProfileScreen() {
         onOpenCard={openCard}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
+      <div className="profile-deferred grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
         <CosmeticsShelf
           className="lg:col-span-6"
           unlocked={unlockedCosmetics}
