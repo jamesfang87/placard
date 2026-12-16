@@ -2202,7 +2202,7 @@ a,
 
 .binder-tile {
   content-visibility: auto;
-  contain-intrinsic-size: auto 300px;
+  contain-intrinsic-size: auto 280px;
 }
 
 .binder-tile .finish-overlay--holo,
@@ -2216,4 +2216,33 @@ a,
   .binder-tile {
     contain-intrinsic-size: auto 240px;
   }
+}
+
+/* Lightweight Binder card: no 3D flip, back face, or layered finish children. */
+
+.trading-card.is-lite {
+  perspective: none;
+}
+
+.trading-card.is-lite .trading-card__inner {
+  transform: none !important;
+  transform-style: flat;
+  transition: none;
+  cursor: pointer;
+}
+
+.trading-card.is-lite .finish-overlay {
+  animation: none;
+}
+
+.trading-card.is-lite .finish-overlay > * {
+  display: none !important;
+}
+
+.trading-card.is-lite:hover .tc-art__image {
+  transform: none;
+}
+
+.binder-tile {
+  contain: layout style;
 }

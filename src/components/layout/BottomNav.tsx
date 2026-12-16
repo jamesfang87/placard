@@ -43,7 +43,7 @@ export function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50">
       <nav
         aria-label="Primary"
-        className="pointer-events-auto border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        className="pointer-events-auto border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] sm:bg-bg/95 sm:backdrop-blur-md"
       >
         <ul className="mx-auto grid h-[62px] max-w-[560px] grid-cols-5 items-stretch px-2">
           {NAV_ITEMS.map((item) => {

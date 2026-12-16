@@ -12,12 +12,24 @@ export interface CatalogSnapshot {
   collections: Collection[];
 }
 
+const CATALOG_CACHE_TTL_MS = 30_000;
 let catalogSnapshotPromise: Promise<CatalogSnapshot> | null = null;
+let catalogSnapshotLoadedAt = 0;
+
+export function invalidateCatalogSnapshot(): void {
+  catalogSnapshotPromise = null;
+  catalogSnapshotLoadedAt = 0;
+}
 
 export async function loadCatalogSnapshot(
   supabase: ReturnType<typeof createClient>,
 ): Promise<CatalogSnapshot> {
-  if (!catalogSnapshotPromise) {
+  const isFresh =
+    catalogSnapshotPromise !== null &&
+    Date.now() - catalogSnapshotLoadedAt < CATALOG_CACHE_TTL_MS;
+
+  if (!isFresh) {
+    catalogSnapshotLoadedAt = Date.now();
     catalogSnapshotPromise = (async () => {
       const [artworkResult, collectionsResult, linksResult] = await Promise.all([
         supabase.from("artworks").select("*").order("title", { ascending: true }),
@@ -62,8 +74,13 @@ export async function loadCatalogSnapshot(
       };
     })().catch((error: unknown) => {
       catalogSnapshotPromise = null;
+      catalogSnapshotLoadedAt = 0;
       throw error;
     });
+  }
+
+  if (!catalogSnapshotPromise) {
+    throw new Error("Archive catalog could not be loaded.");
   }
 
   return catalogSnapshotPromise;

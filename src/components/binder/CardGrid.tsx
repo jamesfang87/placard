@@ -20,6 +20,7 @@ export const OwnedCardTile = memo(function OwnedCardTile({
     <div className="binder-tile relative">
       <TradingCard
         card={card}
+        variant="lite"
         onActivate={() => onOpenDetails(card.id)}
       />
 
@@ -60,7 +61,7 @@ export const LockedCardTile = memo(function LockedCardTile({
         fill
         draggable={false}
         sizes="(max-width: 640px) 50vw, 220px"
-        className="object-cover opacity-30 grayscale blur-[1px] contrast-125 dark:opacity-20"
+        className="object-cover opacity-30 grayscale dark:opacity-20"
         style={{ objectPosition: artwork.imagePosition ?? "50% 50%" }}
       />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center">
@@ -73,7 +74,7 @@ export const LockedCardTile = memo(function LockedCardTile({
         </span>
       </div>
       {isWishlisted ? (
-        <span className="absolute left-2 top-2 rounded bg-surface/80 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-trade backdrop-blur-sm">
+        <span className="absolute left-2 top-2 rounded bg-surface/90 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-trade">
           Wanted
         </span>
       ) : null}

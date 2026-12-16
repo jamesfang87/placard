@@ -21,7 +21,7 @@ const MET_FIFTH_AVENUE_LNG = -73.963244;
 
 const MIN_SEED_WORKS = 30;
 const MAX_SEED_WORKS = 120;
-const REQUEST_DELAY_MS = 250;
+const REQUEST_DELAY_MS = 300;
 const MAX_RETRIES = 3;
 const RETRY_BASE_DELAY_MS = 1200;
 const MIN_YEAR_CREATED = -5000;
@@ -209,6 +209,24 @@ const CURATED_FAMOUS_WORKS: CuratedWorkPlan[] = [
   { objectId: 12127, collectionSlug: "european-american" }, // Sargent — Madame X
   { objectId: 11417, collectionSlug: "european-american" }, // Leutze — Washington Crossing the Delaware
   { objectId: 45434, collectionSlug: "asian-art" }, // Hokusai — Under the Wave off Kanagawa
+  { objectId: 436536, collectionSlug: "european-american" }, // Van Gogh — Women Picking Olives
+  { objectId: 436530, collectionSlug: "european-american" }, // Van Gogh — Oleanders
+  { objectId: 436527, collectionSlug: "european-american" }, // Van Gogh — The Flowering Orchard
+  { objectId: 436529, collectionSlug: "european-american" }, // Van Gogh — L'Arlésienne
+  { objectId: 436533, collectionSlug: "european-american" }, // Van Gogh — Shoes
+  { objectId: 436534, collectionSlug: "european-american" }, // Van Gogh — Roses
+  { objectId: 436947, collectionSlug: "european-american" }, // Manet — Boating
+  { objectId: 436944, collectionSlug: "european-american" }, // Manet — The Spanish Singer
+  { objectId: 436951, collectionSlug: "european-american" }, // Manet — Fishing
+  { objectId: 436155, collectionSlug: "european-american" }, // Degas — The Rehearsal of the Ballet Onstage
+  { objectId: 437880, collectionSlug: "european-american" }, // Vermeer — Young Woman with a Lute
+  { objectId: 437879, collectionSlug: "european-american" }, // Vermeer — Study of a Young Woman
+  { objectId: 437395, collectionSlug: "european-american" }, // Rembrandt — The Standard Bearer
+  { objectId: 438816, collectionSlug: "european-american" }, // Théodore Rousseau — The Forest in Winter at Sunset
+  { objectId: 436820, collectionSlug: "european-american" }, // Gustav Klimt — Serena Pulitzer Lederer
+  { objectId: 436819, collectionSlug: "european-american" }, // Gustav Klimt — Mäda Primavesi
+  { objectId: 334895, collectionSlug: "european-american" }, // Gustav Klimt — Half-figure of a Young Woman
+  { objectId: 334896, collectionSlug: "european-american" }, // Gustav Klimt — Reclining Nude with Outstretched Left Arm
 ];
 
 // ---------------------------------------------------------------------------
@@ -667,17 +685,6 @@ async function writeToSupabase(artworks: SeedArtwork[]): Promise<void> {
       );
     }
 
-    const { error: clearError } = await supabase
-      .from("collection_artworks")
-      .delete()
-      .eq("collection_id", collection.id);
-
-    if (clearError) {
-      throw new Error(
-        `Could not refresh ${collectionPlan.name}: ${clearError.message}`,
-      );
-    }
-
     const links = (seededArtworks ?? []).map((artwork) => ({
       collection_id: collection.id,
       artwork_id: artwork.id,
@@ -687,9 +694,14 @@ async function writeToSupabase(artworks: SeedArtwork[]): Promise<void> {
       continue;
     }
 
+    // Preserve previously linked works so a temporary Met API skip on a later
+    // seed run cannot orphan an existing catalog entry.
     const { error: linkError } = await supabase
       .from("collection_artworks")
-      .insert(links);
+      .upsert(links, {
+        onConflict: "collection_id,artwork_id",
+        ignoreDuplicates: true,
+      });
 
     if (linkError) {
       throw new Error(

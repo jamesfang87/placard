@@ -30,10 +30,132 @@ interface TradingCardProps {
   interactive?: boolean;
   onActivate?: () => void;
   inspection?: CardInspectionState;
+  variant?: "full" | "lite";
   className?: string;
 }
 
-export function TradingCard({
+function CardFrontContent({
+  card,
+  isLite,
+}: {
+  card: CardWithArtwork;
+  isLite: boolean;
+}) {
+  const { artwork } = card;
+  const finishMeta = FINISH_META[card.finish];
+  const RarityIcon = FINISH_ICONS[card.finish];
+
+  return (
+    <>
+      <header className="tc-front__header">
+        <span className="tc-kicker">{getCaptureTypeLabel(card.captureType)}</span>
+        <span className="tc-rarity">
+          <RarityIcon
+            className="tc-rarity__icon"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
+          {finishMeta.rarityLabel}
+        </span>
+      </header>
+
+      <div className="tc-art">
+        <Image
+          src={getCardImageUrl(card)}
+          alt={`${artwork.title} by ${artwork.artist}`}
+          fill
+          draggable={false}
+          loading={isLite ? "lazy" : undefined}
+          sizes={
+            isLite
+              ? "(max-width: 639px) 48vw, (max-width: 1023px) 30vw, 220px"
+              : "(max-width: 640px) 50vw, 360px"
+          }
+          className="tc-art__image"
+          style={{
+            objectPosition: artwork.imagePosition ?? "50% 50%",
+          }}
+        />
+        <span className="tc-art__glass" aria-hidden="true" />
+        {card.isVerifiedVisit ? (
+          <span className="tc-art__verified">
+            <ShieldCheck
+              className="tc-art__verified-icon"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Verified visit
+          </span>
+        ) : null}
+      </div>
+
+      <footer className="tc-front__caption">
+        <h3 className="tc-title tc-title--front">{artwork.title}</h3>
+        <p className="tc-artist">{artwork.artist}</p>
+        <div className="tc-front__foot">
+          <span className="tc-edition">{getEditionLabel(card)}</span>
+          <span className="tc-museum">{artwork.museumShortName}</span>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+function LiteTradingCard({
+  card,
+  interactive,
+  onActivate,
+  className,
+}: {
+  card: CardWithArtwork;
+  interactive: boolean;
+  onActivate?: () => void;
+  className?: string;
+}) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (!interactive || (event.key !== "Enter" && event.key !== " ")) {
+      return;
+    }
+
+    event.preventDefault();
+    onActivate?.();
+  };
+
+  return (
+    <div
+      className={cn("trading-card is-lite", className)}
+      data-finish={card.finish}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        onActivate
+          ? `Open full record for ${card.artwork.title} by ${card.artwork.artist}.`
+          : `${card.artwork.title} by ${card.artwork.artist}.`
+      }
+      onClick={
+        interactive
+          ? () => {
+              onActivate?.();
+            }
+          : undefined
+      }
+      onKeyDown={interactive ? handleKeyDown : undefined}
+    >
+      <div className="trading-card__inner">
+        <div className="trading-card__face trading-card__face--front">
+          <div className="trading-card__rim">
+            <div className="trading-card__panel tc-front">
+              <CardFrontContent card={card} isLite />
+            </div>
+          </div>
+          <FinishOverlay finish={card.finish} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FullTradingCard({
   card,
   flipped,
   onFlipChange,
@@ -53,8 +175,6 @@ export function TradingCard({
     ? isBackFaceVisible(inspection.rotateY)
     : isFlipped;
   const { artwork } = card;
-  const finishMeta = FINISH_META[card.finish];
-  const RarityIcon = FINISH_ICONS[card.finish];
 
   const updateFlipped = (nextFlipped: boolean): void => {
     if (!isControlled) {
@@ -114,87 +234,41 @@ export function TradingCard({
         : undefined;
 
   const frontFace = (
-      <div
-        className="trading-card__face trading-card__face--front"
-        aria-hidden={displayedBack}
-        style={
-          isInspect
-            ? getCardFaceInspectionStyle(0, inspection.rotateX, inspection.rotateY)
-            : undefined
-        }
-      >
-        <div className="trading-card__rim">
-          <div className="trading-card__panel tc-front">
-            <header className="tc-front__header">
-              <span className="tc-kicker">
-                {getCaptureTypeLabel(card.captureType)}
-              </span>
-              <span className="tc-rarity">
-                <RarityIcon
-                  className="tc-rarity__icon"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-                {finishMeta.rarityLabel}
-              </span>
-            </header>
-
-            <div className="tc-art">
-              <Image
-                src={getCardImageUrl(card)}
-                alt={`${artwork.title} by ${artwork.artist}`}
-                fill
-                draggable={false}
-                sizes="(max-width: 640px) 50vw, 360px"
-                className="tc-art__image"
-                style={{
-                  objectPosition: artwork.imagePosition ?? "50% 50%",
-                }}
-              />
-              <span className="tc-art__glass" aria-hidden="true" />
-              {card.isVerifiedVisit ? (
-                <span className="tc-art__verified">
-                  <ShieldCheck
-                    className="tc-art__verified-icon"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                  Verified visit
-                </span>
-              ) : null}
-            </div>
-
-            <footer className="tc-front__caption">
-              <h3 className="tc-title tc-title--front">{artwork.title}</h3>
-              <p className="tc-artist">{artwork.artist}</p>
-              <div className="tc-front__foot">
-                <span className="tc-edition">{getEditionLabel(card)}</span>
-                <span className="tc-museum">{artwork.museumShortName}</span>
-              </div>
-            </footer>
-          </div>
+    <div
+      className="trading-card__face trading-card__face--front"
+      aria-hidden={displayedBack}
+      style={
+        isInspect
+          ? getCardFaceInspectionStyle(0, inspection.rotateX, inspection.rotateY)
+          : undefined
+      }
+    >
+      <div className="trading-card__rim">
+        <div className="trading-card__panel tc-front">
+          <CardFrontContent card={card} isLite={false} />
         </div>
-        <FinishOverlay finish={card.finish} />
       </div>
+      <FinishOverlay finish={card.finish} />
+    </div>
   );
 
   const backFace = (
-      <div
-        className="trading-card__face trading-card__face--back"
-        aria-hidden={!displayedBack}
-        style={
-          isInspect
-            ? getCardFaceInspectionStyle(180, inspection.rotateX, inspection.rotateY)
-            : undefined
-        }
-      >
-        <div className="trading-card__rim">
-          <div className="trading-card__panel">
-            <CardBack card={card} />
-          </div>
+    <div
+      className="trading-card__face trading-card__face--back"
+      aria-hidden={!displayedBack}
+      style={
+        isInspect
+          ? getCardFaceInspectionStyle(180, inspection.rotateX, inspection.rotateY)
+          : undefined
+      }
+    >
+      <div className="trading-card__rim">
+        <div className="trading-card__panel">
+          <CardBack card={card} />
         </div>
-        <FinishOverlay finish={card.finish} />
       </div>
+      <FinishOverlay finish={card.finish} />
+    </div>
   );
 
   return (
@@ -266,4 +340,19 @@ export function TradingCard({
       )}
     </div>
   );
+}
+
+export function TradingCard(props: TradingCardProps) {
+  if (props.variant === "lite") {
+    return (
+      <LiteTradingCard
+        card={props.card}
+        interactive={props.interactive ?? true}
+        onActivate={props.onActivate}
+        className={props.className}
+      />
+    );
+  }
+
+  return <FullTradingCard {...props} />;
 }
