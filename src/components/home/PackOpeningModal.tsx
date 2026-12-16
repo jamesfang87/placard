@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 
 import { TradingCard } from "@/components/card/TradingCard";
 import { useGame } from "@/components/providers/GameProvider";
+import { ShopBoosterPack } from "@/components/shop/ShopBoosterPack";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 import {
   APP_NAME,
@@ -15,7 +16,7 @@ import {
   PACK_OPEN_ANIMATION_MS,
   PACK_SIZE,
 } from "@/lib/constants";
-import type { CardWithArtwork, PackSource } from "@/types/game";
+import type { Artwork, CardWithArtwork, Collection, PackSource } from "@/types/game";
 
 type PackStage = "sealed" | "opening" | "revealed";
 
@@ -98,13 +99,27 @@ function SealedPack({ onOpen }: { onOpen: () => void }) {
         {PACK_SIZE} public-domain works from the museum archive.
       </p>
 
-      <motion.div
-        className="mt-8"
-        animate={shouldReduceMotion ? undefined : { y: [0, -6, 0] }}
-        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <ArchivePack reducedMotion={shouldReduceMotion} />
-      </motion.div>
+      <div className="relative mt-8 flex items-center justify-center">
+        {!shouldReduceMotion ? (
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute size-[340px] rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(255,241,196,0.26) 0%, rgba(255,214,130,0.1) 38%, rgba(255,214,130,0) 68%)",
+            }}
+            animate={{ opacity: [0.5, 0.95, 0.5], scale: [0.92, 1.06, 0.92] }}
+            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+          />
+        ) : null}
+        <motion.div
+          className="relative"
+          animate={shouldReduceMotion ? undefined : { y: [0, -6, 0] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <ArchivePack reducedMotion={shouldReduceMotion} />
+        </motion.div>
+      </div>
 
       <button
         type="button"
@@ -117,8 +132,16 @@ function SealedPack({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function OpeningPack() {
+interface OpeningPackProps {
+  source: PackSource;
+  shopPack: Collection | null;
+  shopArtworks: Artwork[];
+}
+
+function OpeningPack({ source, shopPack, shopArtworks }: OpeningPackProps) {
   const shouldReduceMotion = useReducedMotion() ?? false;
+  const isShop = source.kind === "shop" && shopPack !== null;
+  const duration = PACK_OPEN_ANIMATION_MS / 1000;
 
   return (
     <motion.div
@@ -126,32 +149,106 @@ function OpeningPack() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 1.04 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.16 }}
       className="flex flex-col items-center text-center"
     >
-      <motion.div
-        animate={
-          shouldReduceMotion
-            ? undefined
-            : {
-                rotate: [0, -4, 4, -3, 3, -1, 0],
-                scale: [1, 1.02, 1.02, 1.05, 1.04, 1.08],
-              }
-        }
-        transition={{
-          duration: PACK_OPEN_ANIMATION_MS / 1000,
-          ease: "easeInOut",
-        }}
-      >
-        <ArchivePack reducedMotion />
-      </motion.div>
+      <div className="relative flex min-h-[360px] items-center justify-center">
+        {!shouldReduceMotion ? (
+          <>
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute size-[390px] rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(255,244,204,0.7) 0%, rgba(255,220,138,0.26) 34%, rgba(255,220,138,0) 68%)",
+              }}
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{
+                opacity: [0, 0.95, 0.8, 0.2],
+                scale: [0.5, 1.02, 1.32, 1.62],
+              }}
+              transition={{
+                duration,
+                times: [0, 0.28, 0.7, 1],
+                ease: "easeOut",
+              }}
+            />
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute size-[320px] rounded-full"
+              style={{
+                background:
+                  "conic-gradient(from 0deg, transparent 0deg, rgba(255,244,214,0.28) 12deg, transparent 24deg, transparent 48deg, rgba(255,244,214,0.22) 60deg, transparent 72deg, transparent 96deg, rgba(255,244,214,0.24) 108deg, transparent 120deg, transparent 144deg, rgba(255,244,214,0.2) 156deg, transparent 168deg, transparent 192deg, rgba(255,244,214,0.24) 204deg, transparent 216deg, transparent 240deg, rgba(255,244,214,0.2) 252deg, transparent 264deg, transparent 288deg, rgba(255,244,214,0.24) 300deg, transparent 312deg, transparent 336deg, rgba(255,244,214,0.2) 348deg, transparent 360deg)",
+              }}
+              initial={{ opacity: 0, scale: 0.65, rotate: 0 }}
+              animate={{ opacity: [0, 0.85, 0], scale: [0.65, 1.15, 1.45], rotate: 35 }}
+              transition={{ duration, times: [0, 0.56, 1], ease: "easeOut" }}
+            />
+          </>
+        ) : null}
+
+        <motion.div
+          className="relative z-10"
+          initial={{ y: 0, scale: 0.92, rotateY: -10 }}
+          animate={
+            shouldReduceMotion
+              ? { scale: 1, rotateY: 0 }
+              : {
+                  y: [0, -6, -3, -16, -34],
+                  scale: [0.92, 1.02, 1, 1.09, 1.16],
+                  rotate: [0, -2.5, 2.5, -1.5, 0],
+                  rotateY: [-10, -3, 7, -2, 0],
+                  opacity: [1, 1, 1, 0.95, 0],
+                }
+          }
+          transition={{
+            duration,
+            times: [0, 0.22, 0.46, 0.76, 1],
+            ease: "easeInOut",
+          }}
+        >
+          {isShop ? (
+            <div className="w-[276px]">
+              <ShopBoosterPack pack={shopPack} artworks={shopArtworks} />
+            </div>
+          ) : (
+            <ArchivePack reducedMotion={shouldReduceMotion} />
+          )}
+        </motion.div>
+
+        {!shouldReduceMotion ? (
+          <>
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute size-[190px] rounded-full border border-white/45"
+              initial={{ opacity: 0, scale: 0.4 }}
+              animate={{
+                opacity: [0, 0.65, 0],
+                scale: [0.4, 1.75, 2.35],
+              }}
+              transition={{ duration, times: [0, 0.52, 1], ease: "easeOut" }}
+            />
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-20 size-[340px] rounded-full bg-white"
+              initial={{ opacity: 0, scale: 0.3 }}
+              animate={{
+                opacity: [0, 0, 0.82, 0],
+                scale: [0.3, 0.5, 1.0, 1.5],
+              }}
+              transition={{ duration, times: [0, 0.72, 0.86, 1], ease: "easeOut" }}
+            />
+          </>
+        ) : null}
+      </div>
+
       <motion.p
-        className="mt-8 font-serif text-2xl italic"
+        className="mt-2 font-serif text-2xl italic"
         style={{ color: OVERLAY_TEXT }}
         animate={shouldReduceMotion ? undefined : { opacity: [0.45, 1, 0.45] }}
-        transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
       >
-        Breaking the seal…
+        Opening {isShop ? shopPack.name : "the Daily Archive"}…
       </motion.p>
     </motion.div>
   );
@@ -179,47 +276,83 @@ function RevealedPack({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.22 }}
       className="flex w-full max-w-4xl flex-col items-center text-center"
     >
-      <p className="eyebrow" style={{ color: OVERLAY_FAINT }}>
+      <motion.p
+        className="eyebrow"
+        style={{ color: OVERLAY_FAINT }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+      >
         {eyebrow}
-      </p>
-      <h2
+      </motion.p>
+      <motion.h2
         id="pack-modal-title"
         className="mt-3 font-serif text-4xl leading-none tracking-[-0.02em] sm:text-5xl"
         style={{ color: OVERLAY_TEXT }}
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
       >
         Three works, <em className="font-medium italic">unsealed.</em>
-      </h2>
-      <p className="mt-3 text-xs" style={{ color: OVERLAY_MUTED }}>
+      </motion.h2>
+      <motion.p
+        className="mt-3 text-xs"
+        style={{ color: OVERLAY_MUTED }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3, delay: 0.12 }}
+      >
         Tap a card to inspect it in 3D.
-      </p>
+      </motion.p>
       <div className="mt-6 grid w-full grid-cols-1 gap-7 sm:grid-cols-3 sm:gap-5">
         {cards.map((card, index) => (
           <motion.div
             key={card.id}
-            initial={{ opacity: 0, y: 36 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.4,
-              ease: "easeOut",
-              delay: 0.12 + index * 0.1,
+            initial={{
+              opacity: 0,
+              y: 46,
+              scale: 0.84,
+              rotateY: -16,
             }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              rotateY: 0,
+            }}
+            transition={{
+              type: "spring",
+              stiffness: 190,
+              damping: 20,
+              mass: 0.8,
+              delay: 0.08 + index * 0.13,
+            }}
+            style={{ transformPerspective: 900 }}
             className="mx-auto w-full max-w-[224px]"
           >
             <TradingCard card={card} onActivate={() => onOpenCard(card.id)} />
-            <p
+            <motion.p
               className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em]"
               style={{ color: OVERLAY_MUTED }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3, delay: 0.34 + index * 0.13 }}
             >
               {FINISH_META[card.finish].label}
-            </p>
+            </motion.p>
           </motion.div>
         ))}
       </div>
 
-      <div className="mt-8 flex flex-col items-center gap-3">
+      <motion.div
+        className="mt-8 flex flex-col items-center gap-3"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.38 }}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -227,7 +360,7 @@ function RevealedPack({
         >
           Return to the lobby
         </button>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -241,11 +374,26 @@ function PackModalSession({
   source: PackSource;
   onClose: () => void;
 }) {
-  const { openCard } = useGame();
+  const { openCard, collections, artworks } = useGame();
+  const shouldReduceMotion = useReducedMotion() ?? false;
   const [stage, setStage] = useState<PackStage>(
-    source.kind === "shop" ? "revealed" : "sealed",
+    source.kind === "shop" ? "opening" : "sealed",
   );
   const openTimerRef = useRef<number | null>(null);
+
+  const shopPack =
+    source.kind === "shop"
+      ? (collections.find((collection) => collection.name === source.name) ??
+        null)
+      : null;
+  const artworkById = new Map(
+    artworks.map((artwork) => [artwork.id, artwork]),
+  );
+  const shopArtworks = shopPack
+    ? shopPack.artworkIds
+        .map((artworkId) => artworkById.get(artworkId))
+        .filter((artwork): artwork is Artwork => artwork !== undefined)
+    : [];
 
   useEffect(() => {
     return () => {
@@ -254,6 +402,23 @@ function PackModalSession({
       }
     };
   }, []);
+
+  const scheduleReveal = useCallback((delayMs: number): void => {
+    if (openTimerRef.current !== null) {
+      return;
+    }
+
+    openTimerRef.current = window.setTimeout(() => {
+      setStage("revealed");
+      openTimerRef.current = null;
+    }, delayMs);
+  }, []);
+
+  useEffect(() => {
+    if (stage === "opening") {
+      scheduleReveal(shouldReduceMotion ? 100 : PACK_OPEN_ANIMATION_MS);
+    }
+  }, [scheduleReveal, shouldReduceMotion, stage]);
 
   const handleDismiss = useCallback((): void => {
     if (stage === "opening") {
@@ -271,10 +436,6 @@ function PackModalSession({
     }
 
     setStage("opening");
-    openTimerRef.current = window.setTimeout(() => {
-      setStage("revealed");
-      openTimerRef.current = null;
-    }, PACK_OPEN_ANIMATION_MS);
   };
 
   return (
@@ -306,7 +467,13 @@ function PackModalSession({
 
         <AnimatePresence mode="wait">
           {stage === "sealed" ? <SealedPack onOpen={handleBreakSeal} /> : null}
-          {stage === "opening" ? <OpeningPack /> : null}
+          {stage === "opening" ? (
+            <OpeningPack
+              source={source}
+              shopPack={shopPack}
+              shopArtworks={shopArtworks}
+            />
+          ) : null}
           {stage === "revealed" ? (
             <RevealedPack
               cards={cards}
