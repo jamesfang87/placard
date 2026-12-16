@@ -77,6 +77,131 @@ async function loadProfileRow(userId: string): Promise<CollectorProfileRow> {
   return data;
 }
 
+interface AuthInitResult {
+  isLocal: boolean;
+  user: User | null;
+  profile: CollectorProfileRow;
+}
+
+let authInitializationPromise: Promise<AuthInitResult> | null = null;
+
+async function initializeAuthState(): Promise<AuthInitResult> {
+  if (!isSupabaseConfigured()) {
+    const guest = readLocalGuest();
+    return {
+      isLocal: true,
+      user: null,
+      profile: localProfileToRow(guest.profile),
+    };
+  }
+
+  const supabase = createClient();
+  const sessionResult = await supabase.auth.getSession();
+  let session = sessionResult.error ? null : sessionResult.data.session;
+  let loadedProfile: CollectorProfileRow | null = null;
+
+  const clearLocalSession = async (): Promise<void> => {
+    const result = await supabase.auth.signOut({ scope: "local" });
+    if (result.error) {
+      console.warn(
+        "Could not clear the stale local session:",
+        result.error.message,
+      );
+    }
+  };
+
+  if (sessionResult.error) {
+    console.warn(
+      "Clearing an unreadable Supabase session:",
+      sessionResult.error.message,
+    );
+    await clearLocalSession();
+  }
+
+  if (session?.user) {
+    const { data: existingProfile, error: profileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", session.user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      const message = profileError.message.toLowerCase();
+      const staleAuthError =
+        profileError.code === "PGRST301" ||
+        profileError.code === "PGRST303" ||
+        message.includes("jwt") ||
+        message.includes("row-level security");
+
+      if (!staleAuthError) {
+        throw new Error(profileError.message);
+      }
+
+      console.warn(
+        "Clearing an expired collector session:",
+        profileError.message,
+      );
+      await clearLocalSession();
+      session = null;
+    } else if (existingProfile) {
+      loadedProfile = existingProfile;
+    } else {
+      // A browser cookie can outlive a deleted account. Drop it and start fresh.
+      console.warn("Clearing a session for a missing collector profile.");
+      await clearLocalSession();
+      session = null;
+    }
+  }
+
+  if (!session) {
+    await clearLocalSession();
+
+    const anonymous = await supabase.auth.signInAnonymously();
+    if (anonymous.error) {
+      throw anonymous.error;
+    }
+    session = anonymous.data.session;
+  }
+
+  if (!session?.user) {
+    throw new Error("Supabase did not return a user session.");
+  }
+
+  if (!loadedProfile) {
+    const { data: newProfile, error: newProfileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", session.user.id)
+      .maybeSingle();
+
+    if (newProfileError) {
+      throw new Error(newProfileError.message);
+    }
+
+    if (!newProfile) {
+      throw new Error("Collector profile was not created for this guest pass.");
+    }
+
+    loadedProfile = newProfile;
+  }
+
+  return {
+    isLocal: false,
+    user: session.user,
+    profile: loadedProfile,
+  };
+}
+
+function getAuthInitialization(): Promise<AuthInitResult> {
+  if (!authInitializationPromise) {
+    authInitializationPromise = initializeAuthState().finally(() => {
+      authInitializationPromise = null;
+    });
+  }
+
+  return authInitializationPromise;
+}
+
 function describeSignInError(error: {
   code?: string;
   status?: number;
@@ -108,120 +233,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     const initialize = async (): Promise<void> => {
-      await Promise.resolve();
-
-      if (!isSupabaseConfigured()) {
-        const guest = readLocalGuest();
-        if (cancelled) {
-          return;
-        }
-        setIsLocal(true);
-        setUser(null);
-        setProfile(localProfileToRow(guest.profile));
-        setStatus("ready");
-        return;
-      }
-
       try {
-        const supabase = createClient();
-        const sessionResult = await supabase.auth.getSession();
-        let session = sessionResult.error ? null : sessionResult.data.session;
-        let loadedProfile: CollectorProfileRow | null = null;
-
-        const clearLocalSession = async (): Promise<void> => {
-          const result = await supabase.auth.signOut({ scope: "local" });
-          if (result.error) {
-            console.warn(
-              "Could not clear the stale local session:",
-              result.error.message,
-            );
-          }
-        };
-
-        if (sessionResult.error) {
-          console.warn(
-            "Clearing an unreadable Supabase session:",
-            sessionResult.error.message,
-          );
-          await clearLocalSession();
-        }
-
-        if (session?.user) {
-          const { data: existingProfile, error: profileError } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .maybeSingle();
-
-          if (profileError) {
-            const message = profileError.message.toLowerCase();
-            const staleAuthError =
-              profileError.code === "PGRST301" ||
-              profileError.code === "PGRST303" ||
-              message.includes("jwt") ||
-              message.includes("row-level security");
-
-            if (!staleAuthError) {
-              throw new Error(profileError.message);
-            }
-
-            console.warn(
-              "Clearing an expired collector session:",
-              profileError.message,
-            );
-            await clearLocalSession();
-            session = null;
-          } else if (existingProfile) {
-            loadedProfile = existingProfile;
-          } else {
-            // A browser cookie can outlive a deleted account. Drop it and start fresh.
-            console.warn(
-              "Clearing a session for a missing collector profile.",
-            );
-            await clearLocalSession();
-            session = null;
-          }
-        }
-
-        if (!session) {
-          await clearLocalSession();
-
-          const anonymous = await supabase.auth.signInAnonymously();
-          if (anonymous.error) {
-            throw anonymous.error;
-          }
-          session = anonymous.data.session;
-        }
-
-        if (!session?.user) {
-          throw new Error("Supabase did not return a user session.");
-        }
-
-        if (!loadedProfile) {
-          const { data: newProfile, error: newProfileError } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .maybeSingle();
-
-          if (newProfileError) {
-            throw new Error(newProfileError.message);
-          }
-
-          if (!newProfile) {
-            throw new Error("Collector profile was not created for this guest pass.");
-          }
-
-          loadedProfile = newProfile;
-        }
+        const result = await getAuthInitialization();
 
         if (cancelled) {
           return;
         }
 
-        setIsLocal(false);
-        setUser(session.user);
-        setProfile(loadedProfile);
+        setIsLocal(result.isLocal);
+        setUser(result.user);
+        setProfile(result.profile);
         setStatus("ready");
       } catch (error) {
         if (cancelled) {
@@ -292,10 +313,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Could not save that handle. Try again.");
       }
 
-      markIntroTourPending(user.id);
-      await refreshProfile();
+      const sessionResult = await supabase.auth.getSession();
+      const activeUser = sessionResult.data.session?.user ?? user;
+      const updatedProfile = await loadProfileRow(activeUser.id);
+
+      markIntroTourPending(activeUser.id);
+
+      if (activeUser.id !== user.id) {
+        setUser(activeUser);
+      }
+
+      setProfile(updatedProfile);
     },
-    [isLocal, refreshProfile, user],
+    [isLocal, user],
   );
 
   const linkAccount = useCallback(
