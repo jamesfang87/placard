@@ -64,10 +64,14 @@ async function loadProfileRow(userId: string): Promise<CollectorProfileRow> {
     .from("profiles")
     .select("*")
     .eq("id", userId)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not load your collector profile.");
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Collector profile was not created for this guest pass.");
   }
 
   return data;
@@ -83,7 +87,7 @@ function describeSignInError(error: {
   }
 
   if (error.code === "email_not_confirmed") {
-    return "Confirm your email before signing in.";
+    return "This account is not ready to sign in yet.";
   }
 
   if (error.status === 429 || error.code === "over_request_rate_limit") {
@@ -121,13 +125,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const supabase = createClient();
         const sessionResult = await supabase.auth.getSession();
-        let session = sessionResult.data.session;
+        let session = sessionResult.error ? null : sessionResult.data.session;
+        let loadedProfile: CollectorProfileRow | null = null;
+
+        const clearLocalSession = async (): Promise<void> => {
+          const result = await supabase.auth.signOut({ scope: "local" });
+          if (result.error) {
+            console.warn(
+              "Could not clear the stale local session:",
+              result.error.message,
+            );
+          }
+        };
 
         if (sessionResult.error) {
-          throw sessionResult.error;
+          console.warn(
+            "Clearing an unreadable Supabase session:",
+            sessionResult.error.message,
+          );
+          await clearLocalSession();
+        }
+
+        if (session?.user) {
+          const { data: existingProfile, error: profileError } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", session.user.id)
+            .maybeSingle();
+
+          if (profileError) {
+            const message = profileError.message.toLowerCase();
+            const staleAuthError =
+              profileError.code === "PGRST301" ||
+              profileError.code === "PGRST303" ||
+              message.includes("jwt") ||
+              message.includes("row-level security");
+
+            if (!staleAuthError) {
+              throw new Error(profileError.message);
+            }
+
+            console.warn(
+              "Clearing an expired collector session:",
+              profileError.message,
+            );
+            await clearLocalSession();
+            session = null;
+          } else if (existingProfile) {
+            loadedProfile = existingProfile;
+          } else {
+            // A browser cookie can outlive a deleted account. Drop it and start fresh.
+            console.warn(
+              "Clearing a session for a missing collector profile.",
+            );
+            await clearLocalSession();
+            session = null;
+          }
         }
 
         if (!session) {
+          await clearLocalSession();
+
           const anonymous = await supabase.auth.signInAnonymously();
           if (anonymous.error) {
             throw anonymous.error;
@@ -139,7 +197,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error("Supabase did not return a user session.");
         }
 
-        const loadedProfile = await loadProfileRow(session.user.id);
+        if (!loadedProfile) {
+          const { data: newProfile, error: newProfileError } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", session.user.id)
+            .maybeSingle();
+
+          if (newProfileError) {
+            throw new Error(newProfileError.message);
+          }
+
+          if (!newProfile) {
+            throw new Error("Collector profile was not created for this guest pass.");
+          }
+
+          loadedProfile = newProfile;
+        }
 
         if (cancelled) {
           return;
