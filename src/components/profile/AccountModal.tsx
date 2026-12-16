@@ -104,8 +104,8 @@ function AccountForm({
     >
       <p className="mt-1 text-sm leading-relaxed text-muted">
         {isLink
-          ? `Choose a password for @${linkedUsername}. You'll sign in with your username and password on any device — no email needed.`
-          : "Sign in with your username and password to return to your collection."}
+          ? `Set a password for @${linkedUsername}.`
+          : "Enter your username and password."}
       </p>
 
       <div className="mt-5">
@@ -172,16 +172,14 @@ function AccountForm({
             : "Sign in"}
       </Button>
 
-      {onModeChange ? (
+      {onModeChange && isLink ? (
         <button
           type="button"
-          onClick={() => onModeChange(isLink ? "signin" : "link")}
+          onClick={() => onModeChange("signin")}
           disabled={isSubmitting}
           className="mt-3 w-full rounded-full py-2 text-xs font-medium text-muted transition-colors hover:text-ink disabled:opacity-40"
         >
-          {isLink
-            ? "Already have an account? Sign in"
-            : "Need to link this guest pass? Link an account"}
+          Already have an account? Sign in
         </button>
       ) : null}
     </form>
