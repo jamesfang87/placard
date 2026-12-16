@@ -20,7 +20,7 @@ const MET_FIFTH_AVENUE_LAT = 40.779437;
 const MET_FIFTH_AVENUE_LNG = -73.963244;
 
 const MIN_SEED_WORKS = 30;
-const MAX_SEED_WORKS = 90;
+const MAX_SEED_WORKS = 120;
 const REQUEST_DELAY_MS = 250;
 const MAX_RETRIES = 3;
 const RETRY_BASE_DELAY_MS = 1200;
@@ -51,6 +51,11 @@ interface DepartmentPlan {
   quota: number;
   collectionSlug: string;
   query?: string;
+}
+
+interface CuratedWorkPlan {
+  objectId: number;
+  collectionSlug: string;
 }
 
 interface SeedArtwork {
@@ -181,6 +186,29 @@ const DEPARTMENT_PLANS: DepartmentPlan[] = [
     quota: 5,
     collectionSlug: "european-american",
   },
+];
+
+// Curated famous highlights, each verified as public domain with an image by
+// the same Met Open Access checks as the department batches below.
+const CURATED_FAMOUS_WORKS: CuratedWorkPlan[] = [
+  { objectId: 436535, collectionSlug: "european-american" }, // Van Gogh — Wheat Field with Cypresses
+  { objectId: 436528, collectionSlug: "european-american" }, // Van Gogh — Irises
+  { objectId: 436532, collectionSlug: "european-american" }, // Van Gogh — Self-Portrait with a Straw Hat
+  { objectId: 435868, collectionSlug: "european-american" }, // Cézanne — The Card Players
+  { objectId: 435871, collectionSlug: "european-american" }, // Cézanne — Gardanne
+  { objectId: 437430, collectionSlug: "european-american" }, // Renoir — By the Seashore
+  { objectId: 438012, collectionSlug: "european-american" }, // Renoir — Bouquet of Chrysanthemums
+  { objectId: 438817, collectionSlug: "european-american" }, // Degas — The Dance Class
+  { objectId: 437654, collectionSlug: "european-american" }, // Seurat — Circus Sideshow
+  { objectId: 437397, collectionSlug: "european-american" }, // Rembrandt — Self-Portrait
+  { objectId: 437394, collectionSlug: "european-american" }, // Rembrandt — Aristotle with a Bust of Homer
+  { objectId: 437881, collectionSlug: "european-american" }, // Vermeer — Young Woman with a Water Pitcher
+  { objectId: 437869, collectionSlug: "european-american" }, // Velázquez — Juan de Pareja
+  { objectId: 436105, collectionSlug: "european-american" }, // David — The Death of Socrates
+  { objectId: 11122, collectionSlug: "european-american" }, // Winslow Homer — The Gulf Stream
+  { objectId: 12127, collectionSlug: "european-american" }, // Sargent — Madame X
+  { objectId: 11417, collectionSlug: "european-american" }, // Leutze — Washington Crossing the Delaware
+  { objectId: 45434, collectionSlug: "asian-art" }, // Hokusai — Under the Wave off Kanagawa
 ];
 
 // ---------------------------------------------------------------------------
@@ -346,6 +374,19 @@ function sanitizeYear(value: number | null | undefined): number | null {
   return value;
 }
 
+function normalizeRecordText(value: string | null | undefined): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function buildSeedRecordKey(row: ArtworkInsert): string {
+  return `${normalizeRecordText(row.title)}|${normalizeRecordText(
+    row.artist ?? row.culture ?? "",
+  )}`;
+}
+
 function buildFunFact(
   object: MetObject,
   title: string,
@@ -426,6 +467,7 @@ function mapObjectToSeedArtwork(
 async function collectDepartment(
   plan: DepartmentPlan,
   seenSourceIds: Set<string>,
+  seenRecordKeys: Set<string>,
 ): Promise<SeedArtwork[]> {
   const candidateLimit = Math.min(
     MAX_SEARCH_RESULTS,
@@ -463,11 +505,69 @@ async function collectDepartment(
 
     const artwork = mapObjectToSeedArtwork(object, plan.collectionSlug);
 
-    if (!artwork || seenSourceIds.has(artwork.row.external_source_id)) {
+    if (!artwork) {
+      continue;
+    }
+
+    const recordKey = buildSeedRecordKey(artwork.row);
+
+    if (
+      seenSourceIds.has(artwork.row.external_source_id) ||
+      seenRecordKeys.has(recordKey)
+    ) {
       continue;
     }
 
     seenSourceIds.add(artwork.row.external_source_id);
+    seenRecordKeys.add(recordKey);
+    collected.push(artwork);
+  }
+
+  return collected;
+}
+
+async function collectCuratedWorks(
+  seenSourceIds: Set<string>,
+  seenRecordKeys: Set<string>,
+): Promise<SeedArtwork[]> {
+  const collected: SeedArtwork[] = [];
+
+  for (const plan of CURATED_FAMOUS_WORKS) {
+    let object: MetObject | null;
+
+    try {
+      object = await fetchMetObject(plan.objectId);
+    } catch (error) {
+      console.warn(
+        `Skipping curated Met object ${plan.objectId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      await sleep(RETRY_BASE_DELAY_MS);
+      continue;
+    }
+
+    if (!object) {
+      continue;
+    }
+
+    const artwork = mapObjectToSeedArtwork(object, plan.collectionSlug);
+
+    if (!artwork) {
+      continue;
+    }
+
+    const recordKey = buildSeedRecordKey(artwork.row);
+
+    if (
+      seenSourceIds.has(artwork.row.external_source_id) ||
+      seenRecordKeys.has(recordKey)
+    ) {
+      continue;
+    }
+
+    seenSourceIds.add(artwork.row.external_source_id);
+    seenRecordKeys.add(recordKey);
     collected.push(artwork);
   }
 
@@ -477,9 +577,18 @@ async function collectDepartment(
 async function collectSeedArtworks(): Promise<SeedArtwork[]> {
   const artworks: SeedArtwork[] = [];
   const seenSourceIds = new Set<string>();
+  const seenRecordKeys = new Set<string>();
+  const curated = await collectCuratedWorks(seenSourceIds, seenRecordKeys);
+
+  artworks.push(...curated);
+  console.log(`Curated famous works: ${curated.length}/${CURATED_FAMOUS_WORKS.length} CC0 works`);
 
   for (const plan of DEPARTMENT_PLANS) {
-    const collected = await collectDepartment(plan, seenSourceIds);
+    const collected = await collectDepartment(
+      plan,
+      seenSourceIds,
+      seenRecordKeys,
+    );
     artworks.push(...collected);
     console.log(
       `${plan.departmentLabel}: ${collected.length}/${plan.quota} CC0 works`,

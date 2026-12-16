@@ -2195,3 +2195,25 @@ a,
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Binder performance: skip offscreen tile rendering and idle foil animation
+--------------------------------------------------------------------------- */
+
+.binder-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+
+.binder-tile .finish-overlay--holo,
+.binder-tile .finish-overlay--celestial,
+.binder-tile .finish-overlay__aurora,
+.binder-tile .finish-overlay__shine {
+  animation: none;
+}
+
+@media (max-width: 639px) {
+  .binder-tile {
+    contain-intrinsic-size: auto 240px;
+  }
+}

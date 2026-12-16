@@ -1,5 +1,6 @@
 import { Lock, Maximize2 } from "lucide-react";
 import Image from "next/image";
+import { memo } from "react";
 
 import { TradingCard } from "@/components/card/TradingCard";
 import type { Artwork, OwnedCardEntry } from "@/types/game";
@@ -9,11 +10,14 @@ interface OwnedCardTileProps {
   onOpenDetails: (cardId: string) => void;
 }
 
-export function OwnedCardTile({ entry, onOpenDetails }: OwnedCardTileProps) {
+export const OwnedCardTile = memo(function OwnedCardTile({
+  entry,
+  onOpenDetails,
+}: OwnedCardTileProps) {
   const { card, count } = entry;
 
   return (
-    <div className="relative">
+    <div className="binder-tile relative">
       <TradingCard
         card={card}
         onActivate={() => onOpenDetails(card.id)}
@@ -34,17 +38,20 @@ export function OwnedCardTile({ entry, onOpenDetails }: OwnedCardTileProps) {
       </span>
     </div>
   );
-}
+});
 
 interface LockedCardTileProps {
   artwork: Artwork;
   isWishlisted: boolean;
 }
 
-export function LockedCardTile({ artwork, isWishlisted }: LockedCardTileProps) {
+export const LockedCardTile = memo(function LockedCardTile({
+  artwork,
+  isWishlisted,
+}: LockedCardTileProps) {
   return (
     <div
-      className="relative aspect-[5/7] overflow-hidden rounded-[10px] border border-line bg-surface-sunken"
+      className="binder-tile relative aspect-[5/7] overflow-hidden rounded-[10px] border border-line bg-surface-sunken"
       aria-label={`${artwork.title} by ${artwork.artist}, not yet collected`}
     >
       <Image
@@ -72,7 +79,7 @@ export function LockedCardTile({ artwork, isWishlisted }: LockedCardTileProps) {
       ) : null}
     </div>
   );
-}
+});
 
 interface CardGridProps {
   artworks: Artwork[];
@@ -81,7 +88,7 @@ interface CardGridProps {
   onOpenDetails: (cardId: string) => void;
 }
 
-export function CardGrid({
+export const CardGrid = memo(function CardGrid({
   artworks,
   ownedByArtwork,
   wishlistArtworkIds,
@@ -112,4 +119,4 @@ export function CardGrid({
       })}
     </div>
   );
-}
+});

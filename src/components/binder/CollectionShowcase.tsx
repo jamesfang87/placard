@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 import { CollectionProgress } from "@/components/binder/CollectionProgress";
 import { LockedCardTile, OwnedCardTile } from "@/components/binder/CardGrid";
 import { getCollectionProgress } from "@/lib/selectors";
@@ -18,7 +20,7 @@ interface CollectionShowcaseProps {
   onOpenDetails: (cardId: string) => void;
 }
 
-export function CollectionShowcase({
+export const CollectionShowcase = memo(function CollectionShowcase({
   collection,
   ownedByArtwork,
   ownedArtworkIds,
@@ -67,4 +69,4 @@ export function CollectionShowcase({
       </div>
     </section>
   );
-}
+});

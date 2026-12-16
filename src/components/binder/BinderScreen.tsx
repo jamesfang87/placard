@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { CardGrid } from "@/components/binder/CardGrid";
 import { CollectionShowcase } from "@/components/binder/CollectionShowcase";
@@ -39,9 +39,12 @@ export function BinderScreen() {
   const [activeTab, setActiveTab] = useState<BinderTab>("all");
   const [sortMode, setSortMode] = useState<BinderSort>("owned");
 
-  const ownedByArtwork = getPrimaryOwnedCards(cards);
-  const ownedArtworkIds = new Set(ownedByArtwork.keys());
-  const sortedArtworks = [...artworks].sort((a, b) => {
+  const ownedByArtwork = useMemo(() => getPrimaryOwnedCards(cards), [cards]);
+  const ownedArtworkIds = useMemo(
+    () => new Set(ownedByArtwork.keys()),
+    [ownedByArtwork],
+  );
+  const sortedArtworks = useMemo(() => [...artworks].sort((a, b) => {
     if (sortMode === "rarity-desc" || sortMode === "rarity-asc") {
       const aEntry = ownedByArtwork.get(a.id);
       const bEntry = ownedByArtwork.get(b.id);
@@ -79,20 +82,39 @@ export function BinderScreen() {
     }
 
     return a.title.localeCompare(b.title);
-  });
-  const artworkById = new Map(artworks.map((artwork) => [artwork.id, artwork]));
-  const completedCollections = collections.filter((collection) =>
-    getCollectionProgress(collection, ownedArtworkIds).isComplete,
-  ).length;
-  const visibleCollections =
-    activeTab === "all"
-      ? []
-      : collections.filter((collection) => collection.category === activeTab);
-
+  }), [artworks, ownedByArtwork, sortMode]);
+  const artworkById = useMemo(
+    () => new Map(artworks.map((artwork) => [artwork.id, artwork])),
+    [artworks],
+  );
+  const completedCollections = useMemo(
+    () =>
+      collections.filter((collection) =>
+        getCollectionProgress(collection, ownedArtworkIds).isComplete,
+      ).length,
+    [collections, ownedArtworkIds],
+  );
+  const visibleCollections = useMemo(
+    () =>
+      activeTab === "all"
+        ? []
+        : collections.filter((collection) => collection.category === activeTab),
+    [activeTab, collections],
+  );
+  const rewardByCollectionId = useMemo(
+    () =>
+      new Map<string, (typeof mockCosmetics)[number] | undefined>(
+        collections.map((collection) => [
+          collection.id,
+          mockCosmetics.find(
+            (cosmetic) => cosmetic.id === collection.rewardCosmeticId,
+          ),
+        ]),
+      ),
+    [collections],
+  );
   const getRewardFor = (collection: Collection) =>
-    mockCosmetics.find(
-      (cosmetic) => cosmetic.id === collection.rewardCosmeticId,
-    );
+    rewardByCollectionId.get(collection.id);
 
   return (
     <div className="space-y-7 sm:space-y-8">
