@@ -368,7 +368,7 @@ export function CardDetailModal() {
             tabIndex={-1}
             aria-hidden="true"
             onClick={closeCard}
-            className="fixed inset-0 h-full w-full cursor-default bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 h-full w-full cursor-default bg-black/65 sm:backdrop-blur-sm"
           />
           <div className="relative flex min-h-full items-start justify-center px-3 py-5 sm:items-center sm:p-6">
             <motion.div

@@ -40,12 +40,17 @@ const DRAG_PITCH_PER_PX = 0.42;
 const KEYBOARD_YAW_STEP = 10;
 const KEYBOARD_PITCH_STEP = 6;
 const MAX_PITCH_DEGREES = 55;
+const FACE_TURN_DURATION_MS = 460;
 
 function roundAngle(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function flipRotation(current: Rotation): Rotation {
+function easeOutCubic(progress: number): number {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function flipTarget(current: Rotation): Rotation {
   return {
     x: 0,
     y: nearestCardFaceAngle(
@@ -60,11 +65,14 @@ export function CardInspector({
   cardRef,
   onFaceChange,
 }: CardInspectorProps) {
-  const [rotation, setRotation] = useState<Rotation>({
+  const initialRotation: Rotation = {
     x: INITIAL_ROTATE_X,
     y: INITIAL_ROTATE_Y,
-  });
+  };
+  const [rotation, setRotation] = useState<Rotation>(initialRotation);
   const [isDragging, setIsDragging] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const rotationRef = useRef<Rotation>(initialRotation);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -75,9 +83,11 @@ export function CardInspector({
   } | null>(null);
   const pendingRotationRef = useRef<Rotation | null>(null);
   const rafRef = useRef<number | null>(null);
+  const animationRef = useRef<number | null>(null);
 
   const isFlipped = isBackFaceVisible(rotation.y);
   const stageShadow = getCardStageShadow(rotation.x, rotation.y);
+  const isMoving = isDragging || isAnimating;
 
   useEffect(() => {
     onFaceChange?.(isFlipped);
@@ -88,7 +98,15 @@ export function CardInspector({
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
+      if (animationRef.current !== null) {
+        window.cancelAnimationFrame(animationRef.current);
+      }
     };
+  }, []);
+
+  const applyRotation = useCallback((next: Rotation): void => {
+    rotationRef.current = next;
+    setRotation(next);
   }, []);
 
   const commitPendingRotation = useCallback((): void => {
@@ -97,22 +115,11 @@ export function CardInspector({
     pendingRotationRef.current = null;
 
     if (pending) {
-      setRotation(pending);
+      applyRotation(pending);
     }
-  }, []);
+  }, [applyRotation]);
 
-  const scheduleRotation = useCallback(
-    (next: Rotation): void => {
-      pendingRotationRef.current = next;
-
-      if (rafRef.current === null) {
-        rafRef.current = window.requestAnimationFrame(commitPendingRotation);
-      }
-    },
-    [commitPendingRotation],
-  );
-
-  const cancelPendingRotation = (): Rotation | null => {
+  const cancelPendingRotation = useCallback((): Rotation | null => {
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -121,27 +128,78 @@ export function CardInspector({
     const pending = pendingRotationRef.current;
     pendingRotationRef.current = null;
     return pending;
-  };
+  }, []);
+
+  const stopAnimation = useCallback((): void => {
+    if (animationRef.current !== null) {
+      window.cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+      setIsAnimating(false);
+    }
+  }, []);
+
+  const animateRotationTo = useCallback(
+    (target: Rotation): void => {
+      cancelPendingRotation();
+      if (animationRef.current !== null) {
+        window.cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+
+      const from = rotationRef.current;
+
+      if (
+        Math.abs(target.x - from.x) < 0.05 &&
+        Math.abs(target.y - from.y) < 0.05
+      ) {
+        applyRotation(target);
+        setIsAnimating(false);
+        return;
+      }
+
+      setIsAnimating(true);
+      const startTime = performance.now();
+
+      const tick = (now: number): void => {
+        const progress = Math.min(1, (now - startTime) / FACE_TURN_DURATION_MS);
+        const eased = easeOutCubic(progress);
+
+        applyRotation({
+          x: roundAngle(from.x + (target.x - from.x) * eased),
+          y: roundAngle(from.y + (target.y - from.y) * eased),
+        });
+
+        if (progress < 1) {
+          animationRef.current = window.requestAnimationFrame(tick);
+        } else {
+          animationRef.current = null;
+          setIsAnimating(false);
+        }
+      };
+
+      animationRef.current = window.requestAnimationFrame(tick);
+    },
+    [applyRotation, cancelPendingRotation],
+  );
 
   const resetToFace = (back: boolean): void => {
-    cancelPendingRotation();
-    setRotation((current) => ({
+    const current = rotationRef.current;
+    animateRotationTo({
       x: 0,
       y: nearestCardFaceAngle(current.y, back ? 180 : 0),
-    }));
+    });
   };
 
   const flipCard = (): void => {
-    cancelPendingRotation();
-    setRotation(flipRotation);
+    animateRotationTo(flipTarget(rotationRef.current));
   };
 
   const resetView = (): void => {
-    cancelPendingRotation();
-    setRotation((current) => ({
+    const current = rotationRef.current;
+    animateRotationTo({
       x: 0,
       y: nearestCardFaceAngle(current.y, 0),
-    }));
+    });
   };
 
   const handleStagePointerDown = (
@@ -152,10 +210,11 @@ export function CardInspector({
     }
 
     const pending = cancelPendingRotation();
-    const base = pending ?? rotation;
+    stopAnimation();
+    const base = pending ?? rotationRef.current;
 
     if (pending) {
-      setRotation(pending);
+      applyRotation(pending);
     }
 
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -190,7 +249,7 @@ export function CardInspector({
       return;
     }
 
-    scheduleRotation({
+    const next: Rotation = {
       x: roundAngle(
         clampCardAngle(
           drag.baseX - dy * DRAG_PITCH_PER_PX,
@@ -199,7 +258,13 @@ export function CardInspector({
         ),
       ),
       y: roundAngle(drag.baseY + dx * DRAG_YAW_PER_PX),
-    });
+    };
+
+    pendingRotationRef.current = next;
+
+    if (rafRef.current === null) {
+      rafRef.current = window.requestAnimationFrame(commitPendingRotation);
+    }
   };
 
   const finishStageDrag = (
@@ -216,7 +281,7 @@ export function CardInspector({
     const pending = cancelPendingRotation();
 
     if (pending) {
-      setRotation(pending);
+      applyRotation(pending);
     }
 
     setIsDragging(false);
@@ -226,7 +291,7 @@ export function CardInspector({
     }
 
     if (!cancelled && !drag.moved) {
-      setRotation(flipRotation);
+      animateRotationTo(flipTarget(rotationRef.current));
     }
   };
 
@@ -241,45 +306,53 @@ export function CardInspector({
 
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      setRotation((current) => ({
-        ...current,
-        y: current.y - KEYBOARD_YAW_STEP,
-      }));
+      stopAnimation();
+      cancelPendingRotation();
+      applyRotation({
+        ...rotationRef.current,
+        y: rotationRef.current.y - KEYBOARD_YAW_STEP,
+      });
       return;
     }
 
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      setRotation((current) => ({
-        ...current,
-        y: current.y + KEYBOARD_YAW_STEP,
-      }));
+      stopAnimation();
+      cancelPendingRotation();
+      applyRotation({
+        ...rotationRef.current,
+        y: rotationRef.current.y + KEYBOARD_YAW_STEP,
+      });
       return;
     }
 
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setRotation((current) => ({
-        ...current,
+      stopAnimation();
+      cancelPendingRotation();
+      applyRotation({
+        ...rotationRef.current,
         x: clampCardAngle(
-          current.x + KEYBOARD_PITCH_STEP,
+          rotationRef.current.x + KEYBOARD_PITCH_STEP,
           -MAX_PITCH_DEGREES,
           MAX_PITCH_DEGREES,
         ),
-      }));
+      });
       return;
     }
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setRotation((current) => ({
-        ...current,
+      stopAnimation();
+      cancelPendingRotation();
+      applyRotation({
+        ...rotationRef.current,
         x: clampCardAngle(
-          current.x - KEYBOARD_PITCH_STEP,
+          rotationRef.current.x - KEYBOARD_PITCH_STEP,
           -MAX_PITCH_DEGREES,
           MAX_PITCH_DEGREES,
         ),
-      }));
+      });
     }
   };
 
@@ -315,7 +388,7 @@ export function CardInspector({
             inspection={{
               rotateX: rotation.x,
               rotateY: rotation.y,
-              dragging: isDragging,
+              dragging: isMoving,
             }}
           />
         </div>

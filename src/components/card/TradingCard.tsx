@@ -113,13 +113,12 @@ export function TradingCard({
           } Activate to flip.`
         : undefined;
 
-  const faces = (
-    <>
+  const frontFace = (
       <div
         className="trading-card__face trading-card__face--front"
         aria-hidden={displayedBack}
         style={
-          isInspect && !displayedBack
+          isInspect
             ? getCardFaceInspectionStyle(0, inspection.rotateX, inspection.rotateY)
             : undefined
         }
@@ -177,12 +176,14 @@ export function TradingCard({
         </div>
         <FinishOverlay finish={card.finish} />
       </div>
+  );
 
+  const backFace = (
       <div
         className="trading-card__face trading-card__face--back"
         aria-hidden={!displayedBack}
         style={
-          isInspect && displayedBack
+          isInspect
             ? getCardFaceInspectionStyle(180, inspection.rotateX, inspection.rotateY)
             : undefined
         }
@@ -194,7 +195,6 @@ export function TradingCard({
         </div>
         <FinishOverlay finish={card.finish} />
       </div>
-    </>
   );
 
   return (
@@ -221,7 +221,7 @@ export function TradingCard({
             transformStyle: "preserve-3d",
           }}
         >
-          {faces}
+          {displayedBack ? backFace : frontFace}
         </div>
       ) : (
         <motion.div
@@ -260,7 +260,8 @@ export function TradingCard({
               : undefined
           }
         >
-          {faces}
+          {frontFace}
+          {backFace}
         </motion.div>
       )}
     </div>

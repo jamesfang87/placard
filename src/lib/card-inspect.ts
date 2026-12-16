@@ -7,14 +7,11 @@ export interface CardInspectionState {
 }
 
 type CardLightingStyle = CSSProperties & {
-  "--face-glare-x": string;
-  "--face-glare-y": string;
-  "--face-shine-shift": string;
-  "--face-foil-angle": string;
-  "--face-foil-x": string;
-  "--face-foil-y": string;
-  "--face-sparkle-x": string;
-  "--face-sparkle-y": string;
+  "--face-glare-tx": string;
+  "--face-glare-ty": string;
+  "--face-shine-tx": string;
+  "--face-glow-tx": string;
+  "--face-glow-ty": string;
   "--face-specular": string;
   "--face-shade-x": string;
   "--face-shade-y": string;
@@ -63,19 +60,13 @@ export function getCardFaceInspectionStyle(
     0.24,
     1,
   );
-  const glareX = 50 + yawNorm * 34;
-  const glareY = 35 - pitchNorm * 23;
-  const foilAngle = 116 + yawNorm * 28 + pitchNorm * 14;
 
   return {
-    "--face-glare-x": `${glareX.toFixed(2)}%`,
-    "--face-glare-y": `${glareY.toFixed(2)}%`,
-    "--face-shine-shift": `${(yawNorm * 62).toFixed(2)}%`,
-    "--face-foil-angle": `${foilAngle.toFixed(2)}deg`,
-    "--face-foil-x": `${(50 + yawNorm * 28).toFixed(2)}%`,
-    "--face-foil-y": `${(50 - pitchNorm * 24).toFixed(2)}%`,
-    "--face-sparkle-x": `${(yawNorm * 22).toFixed(2)}px`,
-    "--face-sparkle-y": `${(-pitchNorm * 16).toFixed(2)}px`,
+    "--face-glare-tx": `${(yawNorm * 18).toFixed(2)}%`,
+    "--face-glare-ty": `${(-pitchNorm * 13).toFixed(2)}%`,
+    "--face-shine-tx": `${(-yawNorm * 20).toFixed(2)}%`,
+    "--face-glow-tx": `${(-yawNorm * 16).toFixed(2)}%`,
+    "--face-glow-ty": `${(pitchNorm * 10).toFixed(2)}%`,
     "--face-specular": specular.toFixed(3),
     "--face-shade-x": `${(50 - yawNorm * 38).toFixed(2)}%`,
     "--face-shade-y": `${(50 + pitchNorm * 30).toFixed(2)}%`,
