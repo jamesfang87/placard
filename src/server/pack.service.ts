@@ -86,34 +86,47 @@ function pickRandomArtworks(
   return pool.slice(0, count);
 }
 
-async function loadCc0Catalog(admin: AdminClient): Promise<ArtworkRow[]> {
-  const { data, error } = await admin
-    .from("artworks")
-    .select("*")
-    .eq("license_code", "CC0");
+let cc0CatalogPromise: Promise<ArtworkRow[]> | null = null;
 
-  if (error) {
-    console.error("CC0 catalog lookup failed:", error.message);
-    throw new ApiError(
-      500,
-      "CATALOG_UNAVAILABLE",
-      "Could not load the archive catalog.",
-    );
+async function loadCc0Catalog(admin: AdminClient): Promise<ArtworkRow[]> {
+  if (!cc0CatalogPromise) {
+    cc0CatalogPromise = (async () => {
+      const { data, error } = await admin
+        .from("artworks")
+        .select("*")
+        .eq("license_code", "CC0");
+
+      if (error) {
+        console.error("CC0 catalog lookup failed:", error.message);
+        throw new ApiError(
+          500,
+          "CATALOG_UNAVAILABLE",
+          "Could not load the archive catalog.",
+        );
+      }
+
+      return data ?? [];
+    })().catch((error: unknown) => {
+      cc0CatalogPromise = null;
+      throw error;
+    });
   }
 
-  return data ?? [];
+  return cc0CatalogPromise;
 }
 
 export async function openDailyPack(userId: string): Promise<OpenPackResponse> {
   const admin = createAdminClient();
 
-  const { data: claimData, error: claimError } = await admin.rpc(
-    "claim_daily_pack",
-    {
+  const [claimResult, profile, catalog] = await Promise.all([
+    admin.rpc("claim_daily_pack", {
       p_user_id: userId,
       p_cooldown_hours: PACK_COOLDOWN_HOURS,
-    },
-  );
+    }),
+    loadProfileIdentity(admin, userId),
+    loadCc0Catalog(admin),
+  ]);
+  const { data: claimData, error: claimError } = claimResult;
 
   if (claimError) {
     if (claimError.message.includes("PROFILE_NOT_FOUND")) {
@@ -147,9 +160,6 @@ export async function openDailyPack(userId: string): Promise<OpenPackResponse> {
     );
   }
 
-  const profile = await loadProfileIdentity(admin, userId);
-  const catalog = await loadCc0Catalog(admin);
-
   if (catalog.length < PACK_SIZE) {
     throw new ApiError(
       503,
@@ -159,22 +169,20 @@ export async function openDailyPack(userId: string): Promise<OpenPackResponse> {
   }
 
   const picks = pickRandomArtworks(catalog, PACK_SIZE);
-  const cards = [];
-
-  for (const artwork of picks) {
-    const card = await mintCardRecord(admin, {
-      artwork,
-      owner: profile,
-      originalCapturer: profile,
-      captureType: "archive_draw",
-      userPhotoUrl: null,
-      finish: rollFinish(),
-      isVerifiedVisit: false,
-      incrementCaptures: false,
-    });
-
-    cards.push(card);
-  }
+  const cards = await Promise.all(
+    picks.map((artwork) =>
+      mintCardRecord(admin, {
+        artwork,
+        owner: profile,
+        originalCapturer: profile,
+        captureType: "archive_draw",
+        userPhotoUrl: null,
+        finish: rollFinish(),
+        isVerifiedVisit: false,
+        incrementCaptures: false,
+      }),
+    ),
+  );
 
   return {
     cards,
@@ -273,14 +281,24 @@ export async function buyShopPack(
   collectionId: string,
 ): Promise<BuyShopPackResponse> {
   const admin = createAdminClient();
-  const { data: collectionData, error: collectionError } = await admin
-    .from("collections")
-    .select("id, name, description")
-    .eq("id", collectionId)
-    .maybeSingle();
+  const [collectionResult, linksResult, wishlistResult] = await Promise.all([
+    admin
+      .from("collections")
+      .select("id, name, description")
+      .eq("id", collectionId)
+      .maybeSingle(),
+    admin
+      .from("collection_artworks")
+      .select("artwork_id")
+      .eq("collection_id", collectionId),
+    admin.from("wishlists").select("artwork_id").eq("user_id", userId),
+  ]);
 
-  if (collectionError) {
-    console.error("Shop collection lookup failed:", collectionError.message);
+  if (collectionResult.error) {
+    console.error(
+      "Shop collection lookup failed:",
+      collectionResult.error.message,
+    );
     throw new ApiError(
       500,
       "PACK_LOOKUP_FAILED",
@@ -288,11 +306,11 @@ export async function buyShopPack(
     );
   }
 
-  if (!collectionData) {
+  if (!collectionResult.data) {
     throw new ApiError(404, "PACK_NOT_FOUND", "That pack is not available.");
   }
 
-  const collection = ShopCollectionSchema.safeParse(collectionData);
+  const collection = ShopCollectionSchema.safeParse(collectionResult.data);
 
   if (!collection.success) {
     console.error("Shop collection returned an unexpected shape.");
@@ -303,13 +321,11 @@ export async function buyShopPack(
     );
   }
 
-  const { data: links, error: linksError } = await admin
-    .from("collection_artworks")
-    .select("artwork_id")
-    .eq("collection_id", collectionId);
-
-  if (linksError) {
-    console.error("Shop collection artwork lookup failed:", linksError.message);
+  if (linksResult.error) {
+    console.error(
+      "Shop collection artwork lookup failed:",
+      linksResult.error.message,
+    );
     throw new ApiError(
       500,
       "PACK_LOOKUP_FAILED",
@@ -317,7 +333,16 @@ export async function buyShopPack(
     );
   }
 
-  const linkedIds = (links ?? []).map((link) => link.artwork_id);
+  if (wishlistResult.error) {
+    console.error("Shop wishlist lookup failed:", wishlistResult.error.message);
+    throw new ApiError(
+      500,
+      "PACK_LOOKUP_FAILED",
+      "Could not load that pack.",
+    );
+  }
+
+  const linkedIds = (linksResult.data ?? []).map((link) => link.artwork_id);
 
   if (linkedIds.length < PACK_SIZE) {
     throw new ApiError(
@@ -327,14 +352,20 @@ export async function buyShopPack(
     );
   }
 
-  const { data: artworkRows, error: artworksError } = await admin
-    .from("artworks")
-    .select("*")
-    .in("id", linkedIds)
-    .eq("license_code", "CC0");
+  const [artworksResult, profile] = await Promise.all([
+    admin
+      .from("artworks")
+      .select("*")
+      .in("id", linkedIds)
+      .eq("license_code", "CC0"),
+    loadProfileIdentity(admin, userId),
+  ]);
 
-  if (artworksError) {
-    console.error("Shop pack artwork lookup failed:", artworksError.message);
+  if (artworksResult.error) {
+    console.error(
+      "Shop pack artwork lookup failed:",
+      artworksResult.error.message,
+    );
     throw new ApiError(
       500,
       "PACK_LOOKUP_FAILED",
@@ -342,7 +373,7 @@ export async function buyShopPack(
     );
   }
 
-  const catalog = artworkRows ?? [];
+  const catalog = artworksResult.data ?? [];
 
   if (catalog.length < PACK_SIZE) {
     throw new ApiError(
@@ -352,22 +383,8 @@ export async function buyShopPack(
     );
   }
 
-  const { data: wishlistRows, error: wishlistError } = await admin
-    .from("wishlists")
-    .select("artwork_id")
-    .eq("user_id", userId);
-
-  if (wishlistError) {
-    console.error("Shop wishlist lookup failed:", wishlistError.message);
-    throw new ApiError(
-      500,
-      "PACK_LOOKUP_FAILED",
-      "Could not load that pack.",
-    );
-  }
-
   const wishlistIds = new Set(
-    (wishlistRows ?? []).map((row) => row.artwork_id),
+    (wishlistResult.data ?? []).map((row) => row.artwork_id),
   );
   const picks = pickWeightedArtworks(catalog, wishlistIds, PACK_SIZE);
 
@@ -380,7 +397,6 @@ export async function buyShopPack(
   }
 
   const finishes = picks.map(() => rollFinish());
-  const profile = await loadProfileIdentity(admin, userId);
   const { data, error } = await admin.rpc("purchase_focus_pack", {
     p_user_id: userId,
     p_collection_id: collectionId,

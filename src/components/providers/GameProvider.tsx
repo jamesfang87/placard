@@ -15,6 +15,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { postJson } from "@/lib/api-client";
 import { mapArtworkRowToArtwork, mapUserCardRowToCard } from "@/lib/card-mapper";
+import { loadCatalogSnapshot } from "@/lib/catalog-client";
 import {
   MAX_TRADE_ITEMS,
   MAX_WALL_SLOTS,
@@ -59,6 +60,23 @@ import type {
 
 type UserCardRow = Database["public"]["Tables"]["user_cards"]["Row"];
 type TradeRow = Database["public"]["Tables"]["trades"]["Row"];
+function buildWishlistMatches(
+  wishlistIds: readonly string[],
+  tradeableCards: CardWithArtwork[],
+  userId: string,
+): WishlistMatch[] {
+  const wantedIds = new Set(wishlistIds);
+
+  return tradeableCards
+    .filter(
+      (card) => card.ownerId !== userId && wantedIds.has(card.artworkId),
+    )
+    .map((card) => ({
+      card,
+      ownerName: card.ownerHandle,
+      ownerHandle: card.ownerHandle,
+    }));
+}
 
 interface GameContextValue {
   userId: string;
@@ -199,27 +217,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     const supabase = createClient();
     const [
+      catalog,
       profileResult,
-      artworkResult,
       ownedResult,
       wishlistResult,
-      collectionsResult,
-      linksResult,
       profilesResult,
       recentResult,
       friendshipsResult,
       tradesResult,
     ] = await Promise.all([
+      loadCatalogSnapshot(supabase),
       supabase.from("profiles").select("*").eq("id", userId).single(),
-      supabase.from("artworks").select("*").order("title", { ascending: true }),
       supabase
         .from("user_cards")
         .select("*")
         .eq("owner_id", userId)
         .order("captured_at", { ascending: false }),
       supabase.from("wishlists").select("artwork_id").eq("user_id", userId),
-      supabase.from("collections").select("*").order("name", { ascending: true }),
-      supabase.from("collection_artworks").select("*"),
       supabase.from("profiles").select("id, username, friend_code"),
       supabase
         .from("user_cards")
@@ -239,20 +253,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
         .order("created_at", { ascending: false }),
     ]);
 
-    const results = [
+    for (const result of [
       profileResult,
-      artworkResult,
       ownedResult,
       wishlistResult,
-      collectionsResult,
-      linksResult,
       profilesResult,
       recentResult,
       friendshipsResult,
       tradesResult,
-    ];
-
-    for (const result of results) {
+    ]) {
       if (result.error) {
         throw new Error(result.error.message);
       }
@@ -262,8 +271,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       throw new Error("Profile not found.");
     }
 
-    const artworkRows = artworkResult.data ?? [];
-    const artworkRowById = new Map(artworkRows.map((row) => [row.id, row]));
+    const artworkRowById = catalog.artworkRowById;
     const profileRows = profilesResult.data ?? [];
     const profileById = new Map(profileRows.map((row) => [row.id, row]));
 
@@ -419,26 +427,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    const linksByCollection = new Map<string, string[]>();
-    for (const link of linksResult.data ?? []) {
-      const list = linksByCollection.get(link.collection_id) ?? [];
-      list.push(link.artwork_id);
-      linksByCollection.set(link.collection_id, list);
-    }
-
-    const loadedCollections: Collection[] = (collectionsResult.data ?? [])
-      .map((collection) => ({
-        id: collection.id,
-        name: collection.name,
-        category: collection.category,
-        description: collection.description,
-        artworkIds: (linksByCollection.get(collection.id) ?? []).filter((id) =>
-          artworkRowById.has(id),
-        ),
-        rewardCosmeticId: collection.reward_cosmetic_id ?? "",
-      }))
-      .filter((collection) => collection.artworkIds.length > 0);
-
     const recentMapped = (recentResult.data ?? [])
       .map(mapCard)
       .filter((card): card is CardWithArtwork => card !== null);
@@ -450,8 +438,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     setProfile(toProfile(profileRow));
     setTickets(profileRow.museum_tickets);
-    setArtworks(artworkRows.map(mapArtworkRowToArtwork));
-    setCollections(loadedCollections);
+    setArtworks(catalog.artworks);
+    setCollections(catalog.collections);
     setCards(ownCards);
     setWishlistArtworkIds(ownWishlistIds);
     setWishlistMatches(matches);
@@ -507,11 +495,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const allKnownCards = useMemo(() => {
     const map = new Map<string, CardWithArtwork>();
     for (const card of [
-      ...cards,
       ...packCards,
       ...recentCards,
       ...wishlistMatches.map((match) => match.card),
       ...trades.flatMap((view) => [view.theirCard, view.yourCard]),
+      ...cards,
     ]) {
       map.set(card.id, card);
     }
@@ -613,41 +601,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (isLocal) {
-        updateLocalCard(cardId, { isForTrade: !card.isForTrade });
-        showToast(
-          card.isForTrade
-            ? `${card.artwork.title} is no longer up for trade.`
-            : `${card.artwork.title} is now up for trade.`,
-          "success",
+      const nextForTrade = !card.isForTrade;
+      const applyForTrade = (value: boolean): void => {
+        setCards((current) =>
+          current.map((candidate) =>
+            candidate.id === cardId
+              ? { ...candidate, isForTrade: value }
+              : candidate,
+          ),
         );
-        void refresh();
+        setRecentCards((current) =>
+          current.map((candidate) =>
+            candidate.id === cardId
+              ? { ...candidate, isForTrade: value }
+              : candidate,
+          ),
+        );
+      };
+      const tradeMessage = (): string =>
+        nextForTrade
+          ? `${card.artwork.title} is now up for trade.`
+          : `${card.artwork.title} is no longer up for trade.`;
+
+      if (isLocal) {
+        updateLocalCard(cardId, { isForTrade: nextForTrade });
+        applyForTrade(nextForTrade);
+        showToast(tradeMessage(), "success");
         return;
       }
+
+      applyForTrade(nextForTrade);
 
       void (async () => {
         const supabase = createClient();
         const { error } = await supabase
           .from("user_cards")
-          .update({ is_for_trade: !card.isForTrade })
+          .update({ is_for_trade: nextForTrade })
           .eq("id", cardId)
           .eq("owner_id", userId);
 
         if (error) {
+          applyForTrade(!nextForTrade);
           showToast(getMessage(error, TOAST_ERROR_FALLBACK), "error");
           return;
         }
 
-        showToast(
-          card.isForTrade
-            ? `${card.artwork.title} is no longer up for trade.`
-            : `${card.artwork.title} is now up for trade.`,
-          "success",
-        );
-        await refresh();
+        showToast(tradeMessage(), "success");
       })();
     },
-    [cards, isLocal, refresh, showToast, userId],
+    [cards, isLocal, showToast, userId],
   );
 
   const toggleWishlist = useCallback(
@@ -655,17 +657,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const isWishlisted = wishlistArtworkIds.includes(artworkId);
       const artwork = artworks.find((candidate) => candidate.id === artworkId);
 
+      const previousIds = wishlistArtworkIds;
+      const nextIds = isWishlisted
+        ? wishlistArtworkIds.filter((id) => id !== artworkId)
+        : [...wishlistArtworkIds, artworkId];
+      const applyWishlist = (ids: string[]): void => {
+        setWishlistArtworkIds(ids);
+        setWishlistMatches(
+          buildWishlistMatches(ids, tradeableCards, userId),
+        );
+      };
+      const wishlistMessage = (): string =>
+        isWishlisted
+          ? `Removed ${artwork?.title ?? "work"} from your wishlist.`
+          : `Added ${artwork?.title ?? "work"} to your wishlist.`;
+
       if (isLocal) {
         toggleLocalWishlist(artworkId);
-        showToast(
-          isWishlisted
-            ? `Removed ${artwork?.title ?? "work"} from your wishlist.`
-            : `Added ${artwork?.title ?? "work"} to your wishlist.`,
-          "success",
-        );
-        void refresh();
+        applyWishlist(nextIds);
+        showToast(wishlistMessage(), "success");
         return;
       }
+
+      applyWishlist(nextIds);
 
       void (async () => {
         const supabase = createClient();
@@ -680,20 +694,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
               .insert({ user_id: userId, artwork_id: artworkId });
 
         if (result.error) {
+          applyWishlist(previousIds);
           showToast(getMessage(result.error, TOAST_ERROR_FALLBACK), "error");
           return;
         }
 
-        showToast(
-          isWishlisted
-            ? `Removed ${artwork?.title ?? "work"} from your wishlist.`
-            : `Added ${artwork?.title ?? "work"} to your wishlist.`,
-          "success",
-        );
-        await refresh();
+        showToast(wishlistMessage(), "success");
       })();
     },
-    [artworks, isLocal, refresh, showToast, userId, wishlistArtworkIds],
+    [
+      artworks,
+      isLocal,
+      showToast,
+      tradeableCards,
+      userId,
+      wishlistArtworkIds,
+    ],
   );
 
   const togglePinToWall = useCallback(
@@ -737,17 +753,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
       const chosenSlot = nextSlot;
 
+      const previousSlot = card.gallerySlot;
+      const applyPin = (slot: number | null): void => {
+        setCards((current) =>
+          current.map((candidate) =>
+            candidate.id === cardId
+              ? { ...candidate, gallerySlot: slot }
+              : candidate,
+          ),
+        );
+      };
+      const pinMessage = (): string =>
+        chosenSlot === null
+          ? `Removed ${card.artwork.title} from your Gallery Wall.`
+          : `Pinned ${card.artwork.title} to slot ${formatSlotNumber(chosenSlot + 1)}.`;
+
       if (isLocal) {
         updateLocalCard(cardId, { gallerySlot: chosenSlot });
-        showToast(
-          chosenSlot === null
-            ? `Removed ${card.artwork.title} from your Gallery Wall.`
-            : `Pinned ${card.artwork.title} to slot ${formatSlotNumber(chosenSlot + 1)}.`,
-          "success",
-        );
-        void refresh();
+        applyPin(chosenSlot);
+        showToast(pinMessage(), "success");
         return;
       }
+
+      applyPin(chosenSlot);
 
       void (async () => {
         const supabase = createClient();
@@ -758,20 +786,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
           .eq("owner_id", userId);
 
         if (error) {
+          applyPin(previousSlot);
           showToast(getMessage(error, TOAST_ERROR_FALLBACK), "error");
           return;
         }
 
-        showToast(
-          chosenSlot === null
-            ? `Removed ${card.artwork.title} from your Gallery Wall.`
-            : `Pinned ${card.artwork.title} to slot ${formatSlotNumber(chosenSlot + 1)}.`,
-          "success",
-        );
-        await refresh();
+        showToast(pinMessage(), "success");
       })();
     },
-    [cards, isLocal, refresh, showToast, userId],
+    [cards, isLocal, showToast, userId],
   );
 
   const recycleCard = useCallback(
@@ -798,11 +821,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setRecentCards((current) =>
             current.filter((candidate) => candidate.id !== cardId),
           );
+          setTradeableCards((current) =>
+            current.filter((candidate) => candidate.id !== cardId),
+          );
+          setWishlistMatches((current) =>
+            current.filter((match) => match.card.id !== cardId),
+          );
+          setTrades((current) =>
+            current.filter(
+              (view) =>
+                view.yourCard.id !== cardId && view.theirCard.id !== cardId,
+            ),
+          );
           showToast(
             `Recycled for ${result.payout} Museum Tickets · ${RECYCLE_TICKET_PAYOUTS[card.finish]} ticket rate.`,
             "success",
           );
-          await refresh();
         } catch (error) {
           showToast(
             getMessage(error, "Could not recycle this card."),
@@ -811,7 +845,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
       })();
     },
-    [cards, isLocal, refresh, showToast],
+    [cards, isLocal, showToast],
   );
 
   const isSwitchingProfile =

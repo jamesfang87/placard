@@ -1,6 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
+import { z } from "zod";
 import {
   createContext,
   useCallback,
@@ -44,6 +45,19 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   retry: () => void;
 }
+
+const CollectorProfileRowSchema = z.object({
+  id: z.string().uuid(),
+  username: z.string(),
+  friend_code: z.string(),
+  museum_tickets: z.number().int().nonnegative(),
+  last_pack_opened_at: z.string().nullable(),
+  active_wallpaper_id: z.string().nullable(),
+  unlocked_cosmetics: z.array(z.string()),
+  created_at: z.string(),
+  updated_at: z.string(),
+  onboarded_at: z.string().nullable(),
+});
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -296,9 +310,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const supabase = createClient();
-      const { error } = await supabase.rpc("set_username", {
-        p_username: username,
-      });
+      const { data: savedProfileData, error } = await supabase.rpc(
+        "set_username",
+        {
+          p_username: username,
+        },
+      );
 
       if (error) {
         if (error.message.includes("USERNAME_TAKEN")) {
@@ -315,7 +332,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const sessionResult = await supabase.auth.getSession();
       const activeUser = sessionResult.data.session?.user ?? user;
-      const updatedProfile = await loadProfileRow(activeUser.id);
+      const parsedSavedProfile = CollectorProfileRowSchema.safeParse(
+        savedProfileData,
+      );
+      const updatedProfile =
+        parsedSavedProfile.success && parsedSavedProfile.data.id === activeUser.id
+          ? parsedSavedProfile.data
+          : await loadProfileRow(activeUser.id);
 
       markIntroTourPending(activeUser.id);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   AccountModal,
@@ -9,6 +9,7 @@ import {
 } from "@/components/profile/AccountModal";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
+import { preloadCatalogSnapshot } from "@/lib/catalog-client";
 
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,24}$/;
 const MIN_USERNAME_LENGTH = 3;
@@ -42,6 +43,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setAuthMode("signin");
     setAuthModalOpen(true);
   };
+
+  useEffect(() => {
+    if (status === "ready" && needsOnboarding && !isLocal) {
+      preloadCatalogSnapshot();
+    }
+  }, [isLocal, needsOnboarding, status]);
 
   if (status === "loading") {
     return (
